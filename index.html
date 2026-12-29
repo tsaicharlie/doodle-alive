@@ -1,0 +1,1703 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>塗鴉活起來</title>
+  <meta name="claude:search"
+    content="讓塗鴉動起來的繪圖網頁:在白紙上畫畫、填色、貼上五官、頭髮、帽子、手腳、翅膀等七十多種貼紙,貼紙可以移動、縮放、旋轉,按一下按鈕,畫就會變成剪紙角色跑進草地、海底、太空、雪地或城市,走路、跳、游泳、飛、奔跑、翻跟斗、盪鞦韆、變火箭等二十多種動作。可以餵點心、畫路線、讓角色說話、開派對、換天氣、拍照和錄影。也能把照片去背變成角色、替手腳加關節、自己畫背景、用角色玩小遊戲,或和別人在同樂世界一起畫。畫面是色彩鮮明的剪紙風景。Drawing app that animates your doodles, similar to Animated Drawings or a living sketch aquarium.">
+  <link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #1d2340;
+      --hot: #d2371b;
+      --line: #d9dbe6
+    }
+
+    * {
+      box-sizing: border-box;
+      min-width: 0
+    }
+
+    [hidden] {
+      display: none !important
+    }
+
+    html,
+    body {
+      height: 100%
+    }
+
+    body {
+      margin: 0;
+      color-scheme: light;
+      background: #6cc5ee;
+      color: var(--ink);
+      font: 16px/1.4 Huninn, "Microsoft JhengHei", "PingFang TC", sans-serif;
+      overflow: hidden
+    }
+
+    #world {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab
+    }
+
+    #world:active {
+      cursor: grabbing
+    }
+
+    .ui {
+      position: relative;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px 16px 16px;
+      pointer-events: none
+    }
+
+    .ui>*>* {
+      pointer-events: auto
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(22px, 4vw, 34px);
+      line-height: 1.05;
+      font-weight: 400;
+      background: #fff;
+      padding: 9px 16px;
+      border-radius: 4px 14px 6px 12px;
+      box-shadow: 0 3px 0 #1d234033
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      min-height: 44px;
+      min-width: 44px;
+      padding: 0 13px;
+      border: 0;
+      border-radius: 12px;
+      background: transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      touch-action: manipulation
+    }
+
+    button:hover {
+      background: #eceef7
+    }
+
+    button[aria-pressed=true] {
+      background: var(--ink);
+      color: #fff
+    }
+
+    button:disabled {
+      opacity: .35;
+      cursor: default
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--hot);
+      outline-offset: 2px
+    }
+
+    .go,
+    .go:hover {
+      background: var(--hot);
+      color: #fff;
+      font-size: 19px;
+      padding: 0 22px;
+      min-height: 50px
+    }
+
+    .go:hover {
+      background: #b52c13
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      padding: 6px;
+      box-shadow: 0 4px 0 #1d234033;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      align-items: center;
+      justify-content: center
+    }
+
+    #draw,
+    #play {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px
+    }
+
+    #play {
+      justify-content: flex-end
+    }
+
+    #hold {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      container-type: size;
+      display: grid;
+      place-items: center;
+      pointer-events: none
+    }
+
+    #sheet {
+      pointer-events: auto;
+      position: relative;
+      width: min(100cqw, 100cqh*10/9);
+      aspect-ratio: 10/9;
+      background: #fff;
+      border-radius: 3px;
+      box-shadow: 0 2px 0 #cfd3e2, 0 10px 30px #0d153866
+    }
+
+    #sheet::before,
+    #sheet::after {
+      content: "";
+      position: absolute;
+      top: -9px;
+      width: 74px;
+      height: 22px;
+      background: #ffd23ecc;
+      transform: rotate(-5deg);
+      left: 8%;
+      pointer-events: none
+    }
+
+    #sheet::after {
+      left: auto;
+      right: 8%;
+      transform: rotate(4deg)
+    }
+
+    #paper {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair
+    }
+
+    #hint {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      text-align: center;
+      pointer-events: none;
+      padding: 24px;
+      color: #5b6180
+    }
+
+    #hint b {
+      font-weight: 400;
+      font-size: clamp(21px, 3.4vw, 32px);
+      line-height: 1.25;
+      color: var(--ink)
+    }
+
+    #hint p {
+      margin: 8px 0 0
+    }
+
+    #sw {
+      display: grid;
+      grid-template-columns: repeat(12, 40px);
+      justify-content: center
+    }
+
+    #sw button,
+    #sw label {
+      width: 40px;
+      height: 44px;
+      min-width: 0;
+      min-height: 0;
+      padding: 0;
+      display: grid;
+      place-items: center;
+      background: none;
+      border-radius: 12px;
+      cursor: pointer;
+      position: relative
+    }
+
+    #sw i {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      box-shadow: inset 0 0 0 1.5px #1d234040
+    }
+
+    #sw .on i {
+      outline: 3px solid var(--ink);
+      outline-offset: 2px
+    }
+
+    #sw input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer
+    }
+
+    #sw label:focus-within {
+      outline: 3px solid var(--hot)
+    }
+
+    select,
+    #say {
+      font: inherit;
+      color: inherit;
+      height: 44px;
+      border: 0;
+      border-radius: 12px;
+      background: #eceef7;
+      padding: 0 10px
+    }
+
+    #say {
+      flex: 1 1 220px;
+      max-width: 340px
+    }
+
+    .sub {
+      flex-basis: 100%;
+      background: #eceef7;
+      border-radius: 12px
+    }
+
+    .sub button:hover {
+      background: #dcdff0
+    }
+
+    .sub button[aria-pressed=true]:hover {
+      background: var(--ink)
+    }
+
+    #sheet.mir #paper {
+      background: linear-gradient(#d2371b, #d2371b) center/2px 100% no-repeat
+    }
+
+    #under {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none
+    }
+
+    #paper {
+      position: relative
+    }
+
+    dialog {
+      border: 0;
+      border-radius: 16px;
+      padding: 16px;
+      width: min(560px, calc(100vw - 24px));
+      max-height: calc(100% - 24px);
+      color: var(--ink);
+      background: #fff
+    }
+
+    dialog::backdrop {
+      background: #0d1538a0
+    }
+
+    dialog h2 {
+      margin: 0 0 6px;
+      font-weight: 400;
+      font-size: 24px;
+      line-height: 1.15
+    }
+
+    dialog p {
+      margin: 0 0 10px;
+      color: #5b6180
+    }
+
+    #pv {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 46vh;
+      object-fit: contain;
+      background: #bfe6f8;
+      border-radius: 12px
+    }
+
+    input[type=range] {
+      width: 100%;
+      height: 44px;
+      accent-color: var(--hot)
+    }
+
+    dialog button {
+      background: #eceef7
+    }
+
+    dialog .go {
+      background: var(--hot)
+    }
+
+    .field {
+      display: flex;
+      align-items: center;
+      gap: 10px
+    }
+
+    .field span {
+      flex: none
+    }
+
+    .field input {
+      flex: 1
+    }
+
+    #t-joint[aria-pressed=true] {
+      background: var(--ink);
+      color: #fff
+    }
+
+    #gm {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none
+    }
+
+    #hud {
+      gap: 14px;
+      padding: 6px 8px 6px 18px;
+      font-size: 19px
+    }
+
+    #gh {
+      color: var(--hot);
+      letter-spacing: 2px
+    }
+
+    #gend {
+      flex-direction: column;
+      padding: 20px 28px;
+      gap: 12px;
+      margin-block: auto;
+      text-align: center
+    }
+
+    #gend b {
+      font-weight: 400;
+      font-size: 30px;
+      line-height: 1.2
+    }
+
+    #tog {
+      gap: 12px;
+      padding: 6px 6px 6px 14px
+    }
+
+    #nick {
+      font: inherit;
+      color: inherit;
+      width: 7.5em;
+      height: 44px;
+      border: 0;
+      border-radius: 12px;
+      background: #eceef7;
+      padding: 0 10px
+    }
+
+    #play #tog {
+      margin-bottom: auto
+    }
+
+    #dock {
+      max-width: min(100%, 780px)
+    }
+
+    #dock .sep {
+      display: none
+    }
+
+    #acts {
+      flex-basis: 100%
+    }
+
+    #stks button {
+      padding: 0;
+      width: 48px;
+      height: 48px;
+      display: grid;
+      place-items: center
+    }
+
+    #stks canvas {
+      width: 44px;
+      height: 44px;
+      pointer-events: none
+    }
+
+    #stks button[aria-pressed=true],
+    #stks button[aria-pressed=true]:hover {
+      background: #fff;
+      box-shadow: inset 0 0 0 3px var(--ink)
+    }
+
+    #idea {
+      pointer-events: auto;
+      background: #eceef7;
+      margin-top: 12px
+    }
+
+    .tool,
+    .tool:hover {
+      background: #fff;
+      min-height: 50px;
+      box-shadow: 0 3px 0 #1d234033
+    }
+
+    .tool:hover {
+      background: #eceef7
+    }
+
+    .sep {
+      width: 1px;
+      height: 26px;
+      background: var(--line);
+      margin: 0 4px
+    }
+
+    #size button {
+      padding: 0;
+      display: inline-grid;
+      place-items: center
+    }
+
+    #size i {
+      border-radius: 50%;
+      background: currentColor
+    }
+
+    #size {
+      display: flex
+    }
+
+    #toast {
+      width: max-content;
+      position: fixed;
+      left: 50%;
+      top: 76px;
+      transform: translateX(-50%);
+      background: var(--ink);
+      color: #fff;
+      border-radius: 12px;
+      padding: 4px 16px;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      max-width: calc(100% - 32px);
+      z-index: 5
+    }
+
+    #toast button {
+      color: #ffd23e
+    }
+
+    #toast button:hover {
+      background: #ffffff22
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      align-items: center
+    }
+
+    #draw .card {
+      max-width: min(100%, 860px)
+    }
+
+    #stks {
+      max-width: 100%
+    }
+
+    #back {
+      background: #fff;
+      min-height: 50px
+    }
+
+    @media(max-width:560px) {
+      .ui {
+        padding: 8px 12px 12px;
+        gap: 8px
+      }
+
+      button {
+        padding: 0 8px
+      }
+
+      #sw {
+        grid-template-columns: repeat(6, 48px)
+      }
+
+      #sw button,
+      #sw label {
+        width: 48px;
+        height: 40px
+      }
+
+      #tools button {
+        padding: 0 5px
+      }
+
+      #adj {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        justify-content: flex-start;
+        max-width: 100%
+      }
+
+      #adj button {
+        flex: none
+      }
+
+      #stks {
+        flex-wrap: nowrap !important;
+        overflow-x: auto;
+        justify-content: flex-start !important
+      }
+
+      #stks button {
+        flex: none
+      }
+
+      #acts {
+        flex-wrap: nowrap
+      }
+
+      #moves,
+      #acts {
+        overflow-x: auto;
+        justify-content: flex-start;
+        max-width: 100%
+      }
+
+      #moves {
+        display: grid;
+        grid-auto-flow: column;
+        grid-template-rows: auto auto;
+        grid-auto-columns: max-content
+      }
+
+      #moves button,
+      #acts button {
+        flex: none
+      }
+
+      .go {
+        font-size: 17px;
+        padding: 0 16px
+      }
+
+      .sep {
+        display: none
+      }
+
+      h1 {
+        padding: 8px 12px
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <canvas id="world" aria-label="塗鴉世界,可以點擊和拖曳角色"></canvas>
+  <div class="ui">
+    <header>
+      <h1>塗鴉活起來</h1>
+      <div class="card" id="scenes">
+        <select id="scene" aria-label="場景">
+          <option value="meadow">草地</option>
+          <option value="sea">海底</option>
+          <option value="space">太空</option>
+          <option value="snow">雪地</option>
+          <option value="city">城市</option>
+          <option value="mine">自己畫</option>
+        </select>
+        <button id="bgedit" hidden>改背景</button>
+        <select id="wx" aria-label="天氣">
+          <option value="sun">晴天</option>
+          <option value="rain">下雨</option>
+          <option value="snow">下雪</option>
+          <option value="night">夜晚</option>
+        </select>
+        <button id="snd">聲音開</button><button id="pause">暫停</button>
+      </div>
+    </header>
+
+    <main id="draw">
+      <div id="hold">
+        <div id="sheet">
+          <canvas id="under" width="1000" height="900" aria-hidden="true"></canvas><canvas id="paper" width="1000"
+            height="900" aria-label="畫紙"></canvas>
+          <div id="hint">
+            <div><b>在這張紙上畫一個角色</b>
+              <p id="topic">動物、怪獸、花、機器人都可以</p><button id="idea">給我一個題目</button>
+              <p>背景裡的三個是範例,可以刪掉</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row" id="tools" style="gap:2px">
+          <button id="t-pen" data-t="p">畫筆</button><button id="t-rain" data-t="r">彩虹</button><button id="t-shape"
+            data-t="s">圖形</button><button id="t-fill" data-t="b">填色</button><button id="t-stk"
+            data-t="k">貼紙</button><button id="t-adj" data-t="v">調整</button><button id="t-erase" data-t="x">擦除</button>
+        </div>
+        <span class="sep"></span>
+        <div id="size" role="group" aria-label="粗細">
+          <button id="w1" data-w="10" aria-label="細"><i style="width:7px;height:7px"></i></button><button id="w2"
+            data-w="22" aria-label="中"><i style="width:14px;height:14px"></i></button><button id="w3" data-w="46"
+            aria-label="粗"><i style="width:24px;height:24px"></i></button>
+        </div>
+        <div class="row" style="gap:2px"><button id="mir">對稱</button><button id="undo">復原</button><button
+            id="redo">重做</button><button id="clear">清空</button></div>
+        <div class="row sub" id="shapes" role="group" aria-label="圖形"><button id="g-line"
+            data-k="line">直線</button><button id="g-circle" data-k="circle">圓形</button><button id="g-rect"
+            data-k="rect">方形</button><button id="g-tri" data-k="tri">三角形</button><button id="g-star"
+            data-k="star">星星</button><button id="g-heart" data-k="heart">愛心</button></div>
+        <div class="row sub" id="adj" role="group" aria-label="調整貼紙"><button id="a-big" data-a="big">放大</button><button
+            id="a-small" data-a="small">縮小</button><button id="a-left" data-a="left">左轉</button><button id="a-right"
+            data-a="right">右轉</button><button id="a-flip" data-a="flip">翻面</button><button id="a-top"
+            data-a="top">最上層</button><button id="a-bot" data-a="bot">最下層</button><button id="a-del"
+            data-a="del">刪除</button></div>
+        <div class="row sub" id="jts" role="group" aria-label="關節種類"><button id="j-arm" data-k="arm">手臂</button><button
+            id="j-leg" data-k="leg">腿</button><button id="j-head" data-k="head">頭</button><button id="j-tail"
+            data-k="tail">尾巴</button><button id="j-clear" data-k="">清除關節</button></div>
+        <div class="field sub" id="urow" hidden style="padding:0 12px"><span>底圖濃淡</span><input type="range" id="uop"
+            min="5" max="100" value="45"><button id="urm">移除底圖</button></div>
+        <div class="row" id="cats" role="group" aria-label="貼紙分類" style="flex-basis:100%;gap:2px"></div>
+        <div class="row sub" id="stks" role="group" aria-label="貼紙"></div>
+        <div id="sw" role="group" aria-label="顏色" style="flex-basis:100%"></div>
+      </div>
+      <div class="row"><button class="go" id="alive">讓它動起來</button><button class="tool" id="t-joint">關節</button><button
+          class="tool" id="photo">照片</button><button id="back">先看世界</button></div>
+    </main>
+
+    <main id="play" hidden>
+      <div class="card" id="tog" hidden><span id="tinfo">連線中</span><input id="nick" maxlength="8" placeholder="你的暱稱"
+          aria-label="你的暱稱" autocomplete="off"><button id="kick" hidden>移除這隻</button></div>
+      <div class="card" id="dock">
+        <div class="row" id="moves" role="group" aria-label="動作" style="gap:2px"></div>
+        <span class="sep"></span>
+        <div class="row" id="acts" style="gap:2px">
+          <button id="small" aria-label="縮小">縮小</button><button id="big" aria-label="放大">放大</button><button
+            id="speed">速度 1×</button><button id="flip">翻面</button><button id="talk">說話</button><button
+            id="route">畫路線</button><button id="edit">修改</button><button id="dup">複製</button><button
+            id="next">下一隻</button><button id="del">刪除</button>
+        </div>
+        <div class="row" id="sayrow" style="flex-basis:100%" hidden><input id="say" maxlength="16" placeholder="想讓它說什麼?"
+            aria-label="角色說的話" autocomplete="off"></div>
+      </div>
+      <div class="card" id="games" hidden><button id="g-catch" data-g="catch">接點心</button><button id="g-run"
+          data-g="run">跳跳跑</button></div>
+      <div class="row" id="foot"><button class="go" id="more">再畫一隻</button><button class="tool"
+          id="feed">丟點心</button><button class="tool" id="party">開派對</button><button class="tool"
+          id="play1">玩遊戲</button><button class="tool" id="together" hidden>同樂世界</button><button class="tool" id="shot"
+          hidden>拍照</button><button class="tool" id="rec" hidden>錄影</button></div>
+    </main>
+    <main id="gm" hidden>
+      <div class="card" id="hud"><span id="gs">0 分</span><span id="gh">♥♥♥</span><span id="gt"></span><button
+          id="gx">離開</button></div>
+      <div class="card" id="gend" hidden><b id="gr"></b><span id="gb"></span>
+        <div class="row"><button class="go" id="again">再玩一次</button><button id="home">回到世界</button></div>
+      </div>
+      <div class="card" id="gtip" style="padding:10px 18px"></div>
+    </main>
+  </div>
+  <dialog id="pm" aria-labelledby="pmt">
+    <h2 id="pmt">照片</h2>
+    <p id="pmd">拍紙本塗鴉時,讓白紙填滿整個畫面,去背會最乾淨。</p>
+    <input type="file" id="pf" accept="image/*" hidden><canvas id="pv" width="10" height="6"></canvas>
+    <label class="field" id="thrrow"><span>去背強度</span><input type="range" id="thr" min="4" max="50" value="16"></label>
+    <div class="row"><button class="go" id="pcut">去背變成角色</button><button id="ptrace">當底圖描</button><button id="pbg"
+        hidden class="go">放進背景</button><button id="pre">換一張</button><button id="px">取消</button></div>
+  </dialog>
+  <div id="toast" role="status" hidden><span></span><button id="tact"></button></div>
+
+  <script>
+    {
+      const $ = i => document.getElementById(i), KEY = 'doodle-alive-v1', INK = '#1d2340', MAX = 16;
+      const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c };
+      const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), TAU = Math.PI * 2;
+
+      /* ---------- 筆畫:以向量保存,每一格重畫時加一點手抖 ---------- */
+      const jit = (x, y, f) => f < 0 ? [x, y] : [x + 2.6 * Math.sin(y * .03 + f * 2.1) + 1.2 * Math.sin(x * .05 + f * 4), y + 2.6 * Math.sin(x * .028 + f * 2.6) + 1.2 * Math.sin(y * .045 + f * 5)];
+      function trace(g, p, f, close) {
+        const n = p.length / 2, q = i => jit(p[2 * (i % n)], p[2 * (i % n) + 1], f), mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        if (close) { let m = mid(q(0), q(1)); g.moveTo(...m); for (let i = 1; i <= n; i++) { m = mid(q(i), q(i + 1)); g.quadraticCurveTo(...q(i), ...m) } g.closePath(); return }
+        g.moveTo(...q(0));
+        if (n === 1) { const a = q(0); g.lineTo(a[0] + .1, a[1]); return }
+        for (let i = 1; i < n - 1; i++)g.quadraticCurveTo(...q(i), ...mid(q(i), q(i + 1)));
+        g.lineTo(...q(n - 1));
+      }
+      /* 五官貼紙:名稱、大小倍率;畫法在 face(),座標以 r 為單位,左右不對稱的用 fl 翻面 */
+      const FACE = {
+        eye: ['圓眼睛', 1], lash: ['睫毛眼', 1], cat: ['貓眼', 1], happy: ['瞇瞇眼', 1], angry: ['生氣眼', 1], sleepy: ['想睡眼', 1],
+        brow: ['眉毛', 1], brow2: ['生氣眉毛', 1], nose: ['圓鼻子', .8], nose2: ['鼻子', .9], pig: ['豬鼻子', 1],
+        smile: ['微笑', 1], open: ['張嘴', 1], teeth: ['露齒笑', 1.2], tongue: ['吐舌頭', 1.1], sad: ['難過', 1], fang: ['小虎牙', 1.1], kiss: ['嘟嘟嘴', .8],
+        ear: ['耳朵', 1.3], earcat: ['貓耳朵', 1.7], earbun: ['兔耳朵', 2], beard: ['翹鬍子', 1.3], whisk: ['貓鬍鬚', 1.3], cheek: ['腮紅', 1]
+      };
+      /* 更多貼紙:座標以 -10~10 為單位;S 填色加描邊、L 粗線條肢體、C 目前選的顏色(黑色時用預設色)、go 是第幾格動畫 */
+      const star = R => 'M' + Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? R * .48 : R; return (q * Math.cos(a)).toFixed(2) + ' ' + (q * Math.sin(a)).toFixed(2) }).join('L') + 'Z';
+      const ring = (x, y, a, b = a) => `M${x - a} ${y}a${a} ${b} 0 1 0 ${2 * a} 0a${a} ${b} 0 1 0 ${-2 * a} 0Z`;
+      const HEART = 'M0 9C-15 -1 -8 -11 0 -4C8 -11 15 -1 0 9Z';
+      const ART = {
+        big: ['大眼睛', 1.3, h => { h.S(ring(0, 0, 9.5), '#fff'); h.S(ring(.8, .5, 6), h.C('#38c0b4'), 0); h.S(ring(.8, .5, 3.4), INK, 0); h.S(ring(2.6, -2, 1.7), '#fff', 0) }],
+        stareye: ['星星眼', 1.1, h => h.S(star([10, 8.6, 10.8][h.go]), h.C('#ffd23e'))],
+        hearteye: ['愛心眼', 1.1, h => { const q = [1, .86, 1.08][h.go]; h.g.scale(q, q); h.S(HEART, h.C('#ff5a7a')) }],
+        dizzy: ['暈眩眼', 1, h => { h.g.rotate(h.go * 2.09); let d = 'M0 0'; for (let a = .4; a < 14; a += .4)d += 'L' + (a * .66 * Math.cos(a)).toFixed(2) + ' ' + (a * .66 * Math.sin(a)).toFixed(2); h.S(d, null) }],
+        tear: ['眼淚', .7, h => { h.g.translate(0, h.go * 2.5); h.S('M0 -9C3 -3 5.5 0 5.5 3.5A5.5 5.5 0 0 1 -5.5 3.5C-5.5 0 -3 -3 0 -9Z', '#8fd0f5'); h.S('M-2.6 3Q-2.6 6 0 6.4', null, '#fff') }],
+        dog: ['狗鼻子', .9, h => { h.S('M0 5V11', null); h.S('M-9 -5Q0 -10 9 -5Q9 2 0 6Q-9 2 -9 -5Z', h.c); h.S(ring(-3.5, -3.6, 2.2, 1.2), '#ffffffb0', 0) }],
+        wavy: ['波浪嘴', 1, h => h.S('M-10 0Q-7.5 -5 -5 0T0 0T5 0T10 0', null)],
+        beak: ['鳥嘴', 1.1, h => { const c = h.C('#f5822a'); h.S('M-6 0L0 ' + [8, 5, 10][h.go] + 'L6 0Z', c); h.S('M-10 -1Q0 -10 10 -1Q5 1 0 4Q-5 1 -10 -1Z', c) }],
+        earbear: ['熊耳朵', 1.3, h => { h.S('M-6 7A9 9 0 1 1 7 5', h.C('#8b5a35')); h.S('M-3.4 4A5 5 0 1 1 4 3Z', '#f5b98a', 0) }],
+        beard2: ['大鬍子', 1.7, h => { h.S('M-10 -7Q-10 10 0 10Q10 10 10 -7Q6 -1 0 -2.5Q-6 -1 -10 -7Z', h.C('#8b5a35')); h.S('M-3 2Q0 5 3 2', null) }],
+        freckle: ['雀斑', .9, h => { for (const [x, y] of [[-6, -2], [0, -4], [6, -1], [-3, 3], [4, 4]]) h.S(ring(x, y, 1.5), h.C('#b5643c'), 0) }],
+        bangs: ['瀏海', 2.2, h => h.S('M-10 4Q-11 -8 0 -8Q11 -8 10 4L7 -2L3.5 1.5L0 -2.5L-3.5 1.5L-7 -2Z', h.C('#8b5a35'))],
+        spike: ['刺蝟頭', 2.2, h => h.S('M-10 6L-11 -3L-6 -1L-5 -9L0 -3L5 -9L6 -1L11 -3L10 6Q0 -1 -10 6Z', h.C('#f5822a'))],
+        afro: ['爆炸頭', 2.4, h => { const P = [[-7.5, 3], [-6, -3], [0, -6], [6, -3], [7.5, 3]].map(q => ring(...q, 4)); for (const q of P) h.S(q, INK); for (const q of P) h.S(q, h.C('#8b5a35'), 0); h.S(ring(0, -1.5, 7, 3.6), h.C('#8b5a35'), 0) }],
+        pony: ['馬尾', 1.8, h => { h.S('M7 -7Q-5 -11 -8 0Q-9 7 -4 10Q-3 4 2 1Q7 -2 7 -7Z', h.C('#8b5a35')); h.S(ring(6.5, -6, 2.4), '#ff5a7a') }],
+        crown: ['皇冠', 1.8, h => { h.S('M-10 7L-10 -5L-5 1L0 -8L5 1L10 -5L10 7Z', h.C('#ffd23e')); h.S(ring(0, 3.4, 1.7), '#d2371b', 0); h.S(ring(-5.6, 3.8, 1.2), '#2f6fe0', 0); h.S(ring(5.6, 3.8, 1.2), '#2f6fe0', 0) }],
+        tophat: ['紳士帽', 1.9, h => { h.S('M-6 5L-7 -9H7L6 5Z', h.c); h.S('M-6.2 1H6.2V5H-6Z', '#d2371b', 0); h.S('M-10 5H10V8H-10Z', h.c) }],
+        witch: ['巫師帽', 2, h => { h.S('M-6 6Q-3 -2 -1 -7Q2 -12 7 -8Q3 -6 6 6Z', h.C('#5b4a8a')); h.S('M-5.4 3Q0 4.6 5.4 3L6 6H-6Z', '#ffd23e', 0); h.S(ring(0, 6.5, 11, 2.6), h.C('#5b4a8a')) }],
+        phat: ['派對帽', 1.7, h => { h.S('M-6.5 8L0 -6L6.5 8Q0 10 -6.5 8Z', h.C('#2f6fe0')); h.S('M-3.6 2L2.4 -1M-5 5.6L4.6 3', null, '#ffd23e'); h.S(ring(0, -7.5, 2.6), '#ff5a7a') }],
+        cap: ['棒球帽', 1.9, h => { const c = h.C('#d2371b'); h.S('M7 5Q7 -7 -1 -7Q-8 -7 -8 5Z', c); h.S('M7 5H-6Q-13 5 -13 8H2Q7 8 7 5Z', c); h.S(ring(-1, -7.4, 1.2), c) }],
+        bow: ['蝴蝶結', 1.2, h => { const c = h.C('#ff5a7a'); h.S('M0 0L-10 -6Q-12 0 -10 6ZM0 0L10 -6Q12 0 10 6Z', c); h.S(ring(0, 0, 2.6), c) }],
+        glass: ['眼鏡', 1.9, h => { h.S(ring(-5.2, 0, 4) + ring(5.2, 0, 4), '#ffffff55', h.c); h.S('M-1.2 -.5Q0 -1.6 1.2 -.5M-9.2 -1L-11 -2M9.2 -1L11 -2', null, h.c) }],
+        shade: ['墨鏡', 1.9, h => { h.S('M-10 -3.4H-1Q-1 4 -5.4 4Q-10 4 -10 -3.4ZM10 -3.4H1Q1 4 5.4 4Q10 4 10 -3.4Z', h.c); h.S('M-11 -3.4H11', null); h.S('M-8 -1.4L-6.2 1.6M3.4 -1.4L5.2 1.6', null, '#ffffffb0') }],
+        phone: ['耳機', 2.1, h => { const c = h.C('#2f6fe0'); h.L('M-8.5 3A8.6 8.6 0 0 1 8.5 3', 1.6, c); h.S('M-11 1Q-11 -.5 -9.5 -.5H-7V8H-9.5Q-11 8 -11 6.5ZM11 1Q11 -.5 9.5 -.5H7V8H9.5Q11 8 11 6.5Z', c) }],
+        scarf: ['圍巾', 1.9, h => { const c = h.C('#d2371b'); h.S('M3 0L7.5 -1L9 9H4Z', c); h.S('M-10 -6Q0 -1 10 -6V-1Q0 5 -10 -1Z', c); h.S('M-6 -4V1M0 -3V2.4M6 -4V1', null, '#ffffffc0') }],
+        tie: ['領帶', 1.4, h => { const c = h.C('#2f6fe0'); h.S('M-2.4 -6L2.4 -6L5 5L0 10L-5 5Z', c); h.S('M-3.2 -10H3.2L2.4 -6H-2.4Z', c); h.S('M-3 0L2.8 -3M-4 5L3.8 1', null, '#ffffffb0') }],
+        hand: ['手掌', 1.3, h => { h.g.rotate([0, .18, -.12][h.go]); h.S('M-3.5 10L-4 4Q-10 1 -9 -2Q-7 -4 -4 -.5L-4.6 -6Q-3.6 -9.4 -1.6 -6.6L-1.2 -8Q.6 -11 2 -7.6L2.2 -6Q5.4 -8.4 5.6 -4.6L6 3Q5.6 7 4 10', h.C('#ffd9b0')) }],
+        arm: ['手臂', 2, h => { h.g.translate(9, -3); h.g.rotate([0, .22, -.14][h.go]); h.g.translate(-9, 3); const c = h.C('#ffd9b0'); h.L('M9 -3Q3 6 -5 -4', 3, c); h.S(ring(-6.5, -6, 3.1), c) }],
+        leg: ['腳', 1.8, h => { const c = h.C('#ffd9b0'); h.L('M2 -9V6', 3, c); h.S('M4.4 4V9H-8Q-9 4 -3 4Z', c) }],
+        shoe: ['鞋子', 1.3, h => { h.S('M6 -8H-1V-2Q-10 -1 -10 5H7Z', h.C('#d2371b')); h.S('M-10.5 5H7.5V8.5H-10.5Z', '#fff'); h.S('M-4 -1L-2.6 1.4M-1 -3L1 -1', null, '#fff') }],
+        claw: ['爪子', 1.2, h => { h.S('M-7 1L-9 9L-3 5L0 11L3 5L9 9L7 1Z', '#fff'); h.S('M-9 3Q-10 -7 0 -7Q10 -7 9 3Q0 7 -9 3Z', h.C('#2c9a52')) }],
+        wing: ['天使翅膀', 2.1, h => { h.g.translate(9, 3); h.g.rotate([0, .2, -.16][h.go]); h.g.translate(-9, -3); h.S('M9 5Q8 -10 -10 -9Q-10 -5 -6.5 -4Q-9 -2 -8 1Q-5 1.4 -3.4 1Q-5 4 -3 6Q4 8 9 5Z', h.C('#fff')); h.S('M-5 -5Q1 -4 4 0M-3.4 1Q1 1 3.4 3', null) }],
+        bat: ['蝙蝠翅膀', 2.1, h => { h.g.translate(9, 3); h.g.rotate([0, .2, -.16][h.go]); h.g.translate(-9, -3); h.S('M9 1Q4 -10 -10 -8Q-7 -3 -9 4Q-6 0 -3.6 5Q-1 1 2 7Q4 4 9 5Z', h.C('#5b4a8a')); h.S('M7 0Q0 -4 -8 -7M7 1Q2 0 -3 4', null) }],
+        tail: ['尾巴', 1.9, h => h.L(['M10 8Q-1 10 -2 1Q-3 -7 -9 -7', 'M10 8Q0 10 -2 1Q-4 -8 -8 -9', 'M10 8Q-2 9 -3 1Q-4 -5 -10 -4'][h.go], 2.8, h.C('#f5822a'))],
+        horn: ['惡魔角', 1.3, h => h.S('M-4 8Q-10 -4 2 -10Q0 0 6 7', h.C('#d2371b'))],
+        unihorn: ['獨角獸角', 1.6, h => { h.S('M-4 9L0 -10L4 9', h.C('#ffd23e')); h.S('M-3 4L2.6 1M-2 -1L1.7 -3', null) }],
+        anten: ['觸角', 1.5, h => { const x = [-4, -6, -2.4][h.go]; h.S('M4 10Q4 -2 ' + x + ' -6', null); h.S(ring(x, -7, 2.8), h.C('#ffd23e')) }],
+        spine: ['恐龍背刺', 2, h => h.S('M-10 7L-8 -2L-3.4 4L0 -8L3.4 4L8 -2L10 7', h.C('#2c9a52'))],
+        star: ['星星', 1.2, h => h.S(star(10), h.C('#ffd23e'))],
+        heart: ['愛心', 1.2, h => { const q = [1, .92, 1.06][h.go]; h.g.scale(q, q); h.S(HEART, h.C('#d2371b')) }],
+        flower: ['小花', 1.2, h => { const P = [0, 1, 2, 3, 4].map(i => ring(+(5.6 * Math.cos(i * 1.2566 - 1.57)).toFixed(2), +(5.6 * Math.sin(i * 1.2566 - 1.57)).toFixed(2), 4)); for (const q of P) h.S(q, h.C('#f58bb0')); h.S(ring(0, 0, 3.2), '#ffd23e') }],
+        bolt: ['閃電', 1.3, h => h.S('M2 -10L-7 2H-1L-3 10L7 -3H1L5 -10Z', h.C('#ffd23e'))],
+        note: ['音符', 1.2, h => { h.g.rotate([0, .12, -.12][h.go]); h.S('M-4.4 6V-7L7 -9.4V4M-4.4 -4L7 -6.4', null, h.c); h.S(ring(-6.4, 6.4, 2.8, 2.2) + ring(5, 4.4, 2.8, 2.2), h.c, h.c) }],
+        fire: ['火焰', 1.4, h => { h.g.scale(1, [1, 1.1, .94][h.go]); h.S('M0 10C-10 10 -9 0 -4 -4Q-4 0 -2 0Q-3 -7 3 -11Q2 -5 6 -2C10 3 8 10 0 10Z', '#f5822a'); h.S('M0 9C-5 9 -4.6 4 0 0C5 4 5 9 0 9Z', '#ffd23e', 0) }],
+        rainbow: ['彩虹', 1.9, h => { ['#d2371b', '#f5822a', '#ffd23e', '#2c9a52', '#2f6fe0'].forEach((q, i) => { h.g.lineWidth = 2; h.g.lineCap = 'butt'; h.g.strokeStyle = q; h.g.stroke(new Path2D(`M${-10 + i * 1.7} 6A${10 - i * 1.7} ${10 - i * 1.7} 0 0 1 ${10 - i * 1.7} 6`)) }); h.S(ring(-7, 6, 2.6) + ring(-4, 6.6, 2) + ring(-10, 6.6, 2) + ring(7, 6, 2.6) + ring(4, 6.6, 2) + ring(10, 6.6, 2), '#fff', 0) }],
+        balloon: ['氣球', 1.6, h => { h.S('M0 4Q3 7 0 11', null); h.S('M-1.8 5.4L0 3L1.8 5.4Z', h.C('#d2371b')); h.S(ring(0, -3.4, 6.2, 7), h.C('#d2371b')); h.S('M-3 -6.4Q-2 -8 0 -8', null, '#ffffffc0') }],
+        shine: ['閃亮', 1.1, h => { const q = [1, .7, 1.12][h.go]; h.g.scale(q, q); h.S('M0 -10Q1 -1 10 0Q1 1 0 10Q-1 1 -10 0Q-1 -1 0 -10Z', h.C('#ffd23e')) }],
+        paw: ['腳印', 1.1, h => { h.S(ring(-7, -1, 2.2, 2.8) + ring(-2.6, -6, 2.3, 3) + ring(2.6, -6, 2.3, 3) + ring(7, -1, 2.2, 2.8) + 'M0 -1Q6 3 5 7Q3 9.4 0 8Q-3 9.4 -5 7Q-6 3 0 -1Z', h.C('#8b5a35'), 0) }],
+        zzz: ['睡覺 Z', 1.2, h => { h.g.translate(0, -h.go * 1.2); h.S('M-9 2H-1L-9 10H-1M2 -8H9L2 -1H9', null, h.C('#2f6fe0')) }],
+        sweat: ['冷汗', .9, h => { for (const [x, y] of [[-5, 2], [4, -3]]) { h.g.save(); h.g.translate(x, y + h.go); h.S('M0 -6Q4 0 3.4 2.6A3.6 3.6 0 0 1 -3.4 2.6Q-4 0 0 -6Z', '#8fd0f5'); h.g.restore() } }],
+        mad: ['生氣符號', .9, h => h.S('M-9 -3Q-3 -3 -3 -9M3 -9Q3 -3 9 -3M9 3Q3 3 3 9M-3 9Q-3 3 -9 3', null, h.C('#d2371b'))]
+      };
+      for (const k in ART) FACE[k] = ART[k];
+      const CATS = {
+        eyes: ['眼睛', 'eye big lash cat happy angry sleepy stareye hearteye dizzy tear brow brow2'], mouth: ['口鼻', 'smile open teeth tongue sad fang kiss wavy beak nose nose2 pig dog'], hair: ['耳朵頭髮', 'ear earcat earbun earbear bangs spike afro pony beard beard2 whisk cheek freckle'],
+        wear: ['穿戴', 'crown tophat witch phat cap bow glass shade phone scarf tie'], body: ['身體', 'hand arm leg shoe claw wing bat tail horn unihorn anten spine'], deco: ['小物', 'star heart flower bolt note fire rainbow balloon shine paw zzz sweat mad']
+      };
+      for (const k in CATS) CATS[k][1] = CATS[k][1].split(' ');
+      let cat = 'eyes';
+      const isEye = o => o.t === 'e' || (o.t === 'm' && ['lash', 'cat', 'angry', 'sleepy', 'big', 'stareye', 'hearteye', 'dizzy'].includes(o.k));
+      function face(g, o, f, shut) {
+        const [x, y] = jit(o.x, o.y, f), r = o.r, k = o.k, c = o.c || INK, P = Math.PI, lw = Math.max(6, r * .16) / r, go = Math.max(0, f);
+        g.save(); g.translate(x, y); g.rotate(o.rot || 0); g.scale(r * (o.fl || 1), r); g.lineWidth = lw; g.strokeStyle = INK;
+        const fill = q => { g.fillStyle = q; g.fill() }, arc = (a, b, q, s = 0, e = TAU) => { g.beginPath(); g.arc(a, b, q, s, e) }, el = (a, b, q, w) => { g.beginPath(); g.ellipse(a, b, q, w, 0, 0, TAU) };
+        const line = (...q) => { g.beginPath(); g.moveTo(q[0], q[1]); for (let i = 2; i < q.length; i += 4)g.quadraticCurveTo(q[i], q[i + 1], q[i + 2], q[i + 3]); g.stroke() };
+        const pupil = (a, b, q) => { arc(a, b, q); fill(INK); arc(a + q * .35, b - q * .4, q * .33); fill('#fff') };
+        if (isEye(o) && shut) { arc(0, -.35, .85, .35, P - .35); g.stroke() }
+        else if (ART[k]) {
+          const w = Math.max(6, r * .11) / r * 10; g.scale(.1, .1); g.lineWidth = w;
+          ART[k][2]({
+            g, c, go, C: d => c === INK ? d : c,
+            S(d, f, st = INK) { const q = new Path2D(d); if (f) { g.fillStyle = f; g.fill(q) } if (st) { g.strokeStyle = st; g.stroke(q) } },
+            L(d, t, col) { const q = new Path2D(d); g.strokeStyle = INK; g.lineWidth = t + w * 2; g.stroke(q); g.strokeStyle = col; g.lineWidth = t; g.stroke(q); g.lineWidth = w }
+          });
+        }
+        else if (k === 'lash') { arc(0, 0, .9); fill('#fff'); g.stroke(); pupil(.1, .08, .5); for (const a of [-2.75, -2.3, -1.85]) { g.beginPath(); g.moveTo(.9 * Math.cos(a), .9 * Math.sin(a)); g.lineTo(1.4 * Math.cos(a), 1.4 * Math.sin(a)); g.stroke() } }
+        else if (k === 'cat') { g.beginPath(); g.moveTo(-1.1, -.15); g.quadraticCurveTo(-.2, -1.15, 1.05, .2); g.quadraticCurveTo(0, 1, -1.1, -.15); g.closePath(); fill(c === INK ? '#ffd23e' : c); g.stroke(); el(0, -.05, .17, .55); fill(INK) }
+        else if (k === 'happy') { arc(0, .45, .85, P + .35, -.35); g.stroke() }
+        else if (k === 'angry' || k === 'sleepy') { g.save(); g.beginPath(); const t = k === 'angry' ? [-.75, .05] : [-.1, -.1]; g.moveTo(-1.3, t[0]); g.lineTo(1.3, t[1]); g.lineTo(1.3, 1.3); g.lineTo(-1.3, 1.3); g.closePath(); g.clip(); arc(0, 0, .95); fill('#fff'); g.stroke(); pupil(.12, .2, .42); g.restore(); g.lineWidth = lw * 1.35; g.beginPath(); g.moveTo(-1.1, t[0] + (k === 'angry' ? .06 : 0)); g.lineTo(1.1, t[1] - (k === 'angry' ? .06 : 0)); g.stroke() }
+        else if (k === 'brow' || k === 'brow2') { g.strokeStyle = c; g.lineWidth = .34; k === 'brow' ? line(-.9, .2, -.2, -.5, .9, .1) : line(-.9, -.35, 0, -.2, .9, .4) }
+        else if (k === 'nose') { arc(0, 0, .9); fill(c); g.stroke(); el(-.3, -.35, .22, .16); fill('#ffffffb0') }
+        else if (k === 'nose2') { g.strokeStyle = c; line(.05, -.95, -.15, -.1, -.55, .45, -.4, .95, .4, .6) }
+        else if (k === 'pig') { el(0, 0, 1.1, .8); fill(c === INK ? '#f58bb0' : c); g.stroke(); el(-.38, 0, .17, .32); fill(INK); el(.38, 0, .17, .32); fill(INK) }
+        else if (k === 'smile') { arc(0, -.45, 1, .45, P - .45); g.stroke() }
+        else if (k === 'sad') { arc(0, .95, 1, P + .5, -.5); g.stroke() }
+        else if (k === 'kiss') { g.strokeStyle = '#d2371b'; line(-.25, -.8, .75, -.65, .05, 0, .75, .65, -.25, .8) }
+        else if (k === 'cheek') { el(0, 0, .8, .5); fill('#ff8fa3cc') }
+        else if (k === 'open') { const q = [.75, .35, .95][go]; el(0, 0, .85, q); fill('#7a1226'); g.save(); g.clip(); el(0, q, .55, q * .6); fill('#ff6f7d'); g.restore(); el(0, 0, .85, q); g.stroke() }
+        else if (k === 'teeth' || k === 'tongue') {
+          const m = () => { g.beginPath(); g.moveTo(-1, -.4); g.lineTo(1, -.4); g.quadraticCurveTo(.85, .75, 0, .75); g.quadraticCurveTo(-.85, .75, -1, -.4); g.closePath() };
+          if (k === 'teeth') { m(); fill('#fff'); g.save(); g.clip(); g.lineWidth = lw * .6; g.beginPath(); for (const a of [-.5, 0, .5]) { g.moveTo(a, -.5); g.lineTo(a, 1) } g.moveTo(-1, .12); g.lineTo(1, .12); g.stroke(); g.restore(); m(); g.stroke() }
+          else { const q = [0, .12, .22][go]; g.beginPath(); g.moveTo(-.1, -.1); g.lineTo(-.1, .65 + q); g.arc(.25, .65 + q, .35, P, 0, true); g.lineTo(.6, -.1); fill('#ff6f7d'); g.stroke(); g.lineWidth = lw * .6; g.beginPath(); g.moveTo(.25, 0); g.lineTo(.25, .6 + q); g.stroke(); g.lineWidth = lw; line(-1, -.35, 0, .25, 1, -.35) }
+        }
+        else if (k === 'fang') { for (const a of [-.5, .5]) { g.beginPath(); g.moveTo(a - .2, .08); g.lineTo(a, .62); g.lineTo(a + .2, .08); fill('#fff'); g.stroke() } line(-1, -.25, 0, .45, 1, -.25) }
+        // 耳朵底邊不描線,疊在頭上才會連成一體
+        else if (k === 'ear') { g.beginPath(); g.moveTo(.45, -.6); g.bezierCurveTo(-.3, -1.2, -1, -.6, -.8, .1); g.bezierCurveTo(-.7, .75, -.1, 1, .45, .6); fill(c); g.stroke(); g.strokeStyle = c === INK ? '#fff' : INK; g.lineWidth = lw * .8; line(.15, -.35, -.55, -.5, -.4, .05, -.3, .4, .1, .3) }
+        else if (k === 'earcat') { g.beginPath(); g.moveTo(-.65, .7); g.quadraticCurveTo(-.75, -.4, -.5, -.95); g.quadraticCurveTo(.2, -.6, .75, .25); fill(c); g.stroke(); g.beginPath(); g.moveTo(-.4, .35); g.quadraticCurveTo(-.45, -.2, -.33, -.5); g.quadraticCurveTo(.05, -.25, .35, .12); g.closePath(); fill('#f58bb0') }
+        else if (k === 'earbun') { g.beginPath(); g.moveTo(-.3, .95); g.bezierCurveTo(-.75, 0, -.65, -1, -.2, -1); g.bezierCurveTo(.3, -1, .4, 0, .3, .9); fill(c); g.stroke(); g.beginPath(); g.moveTo(-.12, .6); g.bezierCurveTo(-.4, 0, -.4, -.7, -.17, -.7); g.bezierCurveTo(.1, -.7, .15, 0, .12, .55); g.closePath(); fill('#f58bb0') }
+        else if (k === 'beard') { g.beginPath(); g.moveTo(0, -.2); g.bezierCurveTo(.4, -.6, .7, .2, 1.2, -.35); g.bezierCurveTo(1.15, .5, .3, .6, 0, .12); g.bezierCurveTo(-.3, .6, -1.15, .5, -1.2, -.35); g.bezierCurveTo(-.7, .2, -.4, -.6, 0, -.2); g.closePath(); fill(c) }
+        else if (k === 'whisk') { g.strokeStyle = c; g.lineWidth = lw * .8; for (const d of [-1, 1]) for (const a of [-1, 0, 1]) line(d * .45, a * .18, d * .8, a * .3, d * 1.25, a * .5 - .05) }
+        g.restore();
+      }
+      function paint(g, o, f, shut) {
+        if (o.t === 'j') return;
+        if (o.t === 'i') { const im = IMG.get(o.d); if (!im) return; const [x, y] = jit(o.x, o.y, f), q = o.a > 1 ? 1 : o.a, w = o.r * 2 * (o.a > 1 ? 1 : q), h = o.r * 2 * (o.a > 1 ? 1 / o.a : 1); g.save(); g.translate(x, y); g.rotate(o.rot || 0); g.scale(o.fl || 1, 1); g.drawImage(im, -w / 2, -h / 2, w, h); g.restore(); return }
+        g.lineCap = g.lineJoin = 'round'; g.beginPath();
+        if (o.t === 'b') { for (const l of o.l) trace(g, l, f, true); g.fillStyle = o.c; g.fill('evenodd'); return }
+        if (o.t === 'e' && o.rot) { const [x, y] = jit(o.x, o.y, f); g.save(); g.translate(x, y); g.rotate(o.rot); g.translate(-x, -y); paint(g, { ...o, rot: 0 }, f, shut); g.restore(); return }
+        if (o.t === 'e') {
+          const [x, y] = jit(o.x, o.y, f), r = o.r; g.strokeStyle = INK; g.lineWidth = Math.max(6, r * .16);
+          if (shut) { g.arc(x, y - r * .35, r * .85, .35, Math.PI - .35); g.stroke(); return }
+          g.arc(x, y, r, 0, TAU); g.fillStyle = '#fff'; g.fill(); g.stroke();
+          g.beginPath(); g.arc(x + r * .2, y + r * .08, r * .52, 0, TAU); g.fillStyle = INK; g.fill();
+          g.beginPath(); g.arc(x + r * .38, y - r * .14, r * .17, 0, TAU); g.fillStyle = '#fff'; g.fill(); return;
+        }
+        if (o.t === 'm') { face(g, o, f, shut); return }
+        if (o.t === 'r') { const q = o.p; g.lineWidth = o.w; for (let i = 0; i < q.length; i += 2) { const a = jit(q[Math.max(0, i - 2)], q[Math.max(1, i - 1)], f), b = jit(q[i], q[i + 1], f); g.strokeStyle = 'hsl(' + i * 3 % 360 + ' 85% 58%)'; g.beginPath(); g.moveTo(...a); g.lineTo(b[0] + .1, b[1]); g.stroke() } return }
+        trace(g, o.p, f); g.lineWidth = o.w; g.strokeStyle = o.c || '#000';
+        if (o.t === 'x') g.globalCompositeOperation = 'destination-out';
+        g.stroke(); g.globalCompositeOperation = 'source-over';
+      }
+      /* 照片存成 data URL,用之前要先載入 */
+      const IMG = new Map();
+      const loadImgs = list => Promise.all([...new Set(list.flat().filter(o => o && o.t === 'i' && typeof o.d === 'string' && /^data:image\/(webp|png|jpeg);/.test(o.d) && !IMG.has(o.d)).map(o => o.d))].map(d => new Promise(ok => { const im = new Image(); im.onload = () => { IMG.set(d, im); ok() }; im.onerror = ok; im.src = d })));
+      const full = cv(1000, 900), fg = full.getContext('2d');
+      function renderAll(ops, f, shut) { fg.clearRect(0, 0, 1000, 900); for (const o of ops) paint(fg, o, f, shut); return full }
+
+      /* ---------- 格點:找封閉區域、描輪廓 ---------- */
+      const N = 56, GW = 258, GH = 233, grid = cv(GW, GH), gg = grid.getContext('2d', { willReadFrequently: true });
+      function inkMask(src) { gg.clearRect(0, 0, GW, GH); gg.drawImage(src, 4, 4, 250, 225); const d = gg.getImageData(0, 0, GW, GH).data, m = new Uint8Array(GW * GH); for (let i = 0; i < m.length; i++)m[i] = d[i * 4 + 3] > 50 ? 1 : 0; return m }
+      function dil(m, n) { while (n--) { const r = m.slice(); for (let y = 1; y < GH - 1; y++)for (let x = 1; x < GW - 1; x++) { const i = y * GW + x; if (m[i - 1] || m[i + 1] || m[i - GW] || m[i + GW]) r[i] = 1 } m = r } return m }
+      function flood(wall, s) { const r = new Uint8Array(GW * GH), st = [s]; r[s] = 1; while (st.length) { const i = st.pop(), x = i % GW; for (const j of [x ? i - 1 : -1, x < GW - 1 ? i + 1 : -1, i - GW, i + GW]) if (j >= 0 && j < r.length && !r[j] && !wall[j]) { r[j] = 1; st.push(j) } } return r }
+      function loops(m) {
+        const V = GW + 1, next = new Map(), add = (a, b) => { const l = next.get(a); l ? l.push(b) : next.set(a, [b]) }, at = (x, y) => x >= 0 && y >= 0 && x < GW && y < GH && m[y * GW + x];
+        for (let y = 0; y < GH; y++)for (let x = 0; x < GW; x++)if (at(x, y)) {
+          const a = y * V + x;
+          if (!at(x, y - 1)) add(a, a + 1); if (!at(x + 1, y)) add(a + 1, a + 1 + V); if (!at(x, y + 1)) add(a + 1 + V, a + V); if (!at(x - 1, y)) add(a + V, a)
+        }
+        const out = [];
+        for (const s of [...next.keys()]) {
+          if (!next.has(s)) continue; const v = []; let c = s;
+          while (next.has(c)) { v.push(c); const l = next.get(c), n = l.pop(); if (!l.length) next.delete(c); c = n; if (c === s) break }
+          if (v.length < 14) continue;
+          const p = []; for (let i = 0; i < v.length; i += 3)p.push((v[i] % V) * 4 - 16, Math.floor(v[i] / V) * 4 - 16); out.push(p);
+        }
+        return out;
+      }
+
+      /* ---------- 關節:替每個網格點算出跟著哪根骨頭動 ---------- */
+      const sm = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v) };
+      function rigOf(ops, ext, x0, y0, w, h) {
+        const J = ops.filter(o => o.t === 'j'); if (!J.length) return null;
+        const solid = (x, y) => { const i = Math.floor(x / 4) + 4, j = Math.floor(y / 4) + 4; return i >= 0 && j >= 0 && i < GW && j < GH && !ext[j * GW + i] }, seen = {}, V = (N + 1) * (N + 1), body = Array.from({ length: V }, (_, i) => solid(x0 + (i % (N + 1)) / N * w, y0 + Math.floor(i / (N + 1)) / N * h));
+        const L = J.slice(0, 10).map(({ k, p: [ax, ay, bx, by] }) => {
+          const len = Math.max(20, Math.hypot(bx - ax, by - ay)), ux = (bx - ax) / len, uy = (by - ay) / len, cap = len * (k === 'head' ? 1.2 : .6); let R = 0;
+          // 粗細:往兩側量到輪廓邊緣,取較近的一側(另一側可能連著身體)
+          for (const t of [.5, .7, .9]) { let m = cap; for (const d of [-1, 1]) { let q = 0; while (q < cap && solid(ax + ux * len * t - uy * d * q, ay + uy * len * t + ux * d * q)) q += 4; m = Math.min(m, q) } R = Math.max(R, m) }
+          R = clamp(R, 12, cap); const n = seen[k] = (seen[k] || 0) + 1, w1 = new Float32Array(V), w2 = new Float32Array(V);
+          for (let i = 0; i < V; i++) {
+            const x = x0 + (i % (N + 1)) / N * w, y = y0 + Math.floor(i / (N + 1)) / N * h, t = ((x - ax) * ux + (y - ay) * uy) / len, q = clamp(t, 0, 1), d = Math.hypot(x - ax - ux * len * q, y - ay - uy * len * q), sx = ax + ux * len * q, sy = ay + uy * len * q; let side = 1 - sm(R * 1.05, R * 1.5 + 6, d);
+            if (side && body[i]) for (let z = 1; z < 12; z++)if (!solid(x + (sx - x) * z / 12, y + (sy - y) * z / 12)) { side = 0; break } // 隔著空隙的部位不跟著動
+            w1[i] = side * sm(-.04, .26, t); w2[i] = side * sm(.42, .68, t)
+          }
+          return { k, n, side: bx < x0 + w / 2 ? -1 : 1, ax: ax - x0, ay: ay - y0, mx: (ax + bx) / 2 - x0, my: (ay + by) / 2 - y0, w1, w2 }
+        });
+        for (let i = 0; i < V; i++) { const q = L.reduce((a, l) => a + l.w1[i], 0); if (q > 1) for (const l of L) { l.w1[i] /= q; l.w2[i] /= q } }
+        // 輪廓外的網格點跟著最近的輪廓內網格點走,邊緣才不會被扯出毛邊
+        const near = body.map((b, i) => b ? i : -1), Q = near.filter(i => i >= 0); for (let k = 0; k < Q.length; k++) { const i = Q[k], x = i % (N + 1); for (const j of [x ? i - 1 : -1, x < N ? i + 1 : -1, i - N - 1, i + N + 1]) if (j >= 0 && j < V && near[j] < 0) { near[j] = near[i]; Q.push(j) } }
+        if (Q.length) for (const l of L) for (let i = 0; i < V; i++)if (!body[i]) { l.w1[i] = l.w1[near[i]]; l.w2[i] = l.w2[near[i]] }
+        return { L, legs: L.some(l => l.k === 'leg') };
+      }
+      // 每種動作的擺動角度:a1 是整隻(肩、髖),a2 是中段(手肘、膝蓋)
+      function pose(rig, m, t, k, f) {
+        const F = { walk: 6.5, run: 13, moon: 4, follow: 10, hop: 8.17, dance: 10, crawl: 3.5 }[m], go = !!F && m !== 'hop' && m !== 'dance' && m !== 'crawl', big = m === 'run' ? 1.45 : 1;
+        return {
+          k, legs: rig.legs, L: rig.L.map(l => {
+            const q = t * (F || 3.5) + (l.n % 2 ? 0 : Math.PI), S = Math.sin(q); let a = 0, b = 0;
+            if (m === 'sleep') { a = .05 * Math.sin(t * 1.7) }
+            else if (l.k === 'leg') { if (go) { a = -.5 * big * S * f; b = .6 * big * Math.max(0, Math.sin(q + 2)) * f } else { a = (m === 'hop' ? .3 : .16) * S; b = m === 'hop' ? .25 : 0 } }
+            else if (l.k === 'arm') { if (m === 'fly' || m === 'float' || m === 'leaf') { a = -l.side * .7 * Math.sin(t * (m === 'fly' ? 9 : 3)) } else if (m === 'dance' || m === 'hop' || m === 'rocket') { a = -l.side * (.55 + .5 * Math.sin(t * 10 + l.n)); b = -l.side * .35 } else if (go) { a = .6 * big * S * f; b = -.3 * big * f * (1 + S) / 2 } else { a = -l.side * (.12 + .28 * Math.sin(t * 3)); b = -l.side * .2 * Math.sin(t * 3 - .8) } }
+            else if (l.k === 'head') { a = (go ? .07 : .14) * Math.sin(t * (F ? F / 2 : 2.2)) }
+            else { a = .38 * Math.sin(t * 4.5); b = .45 * Math.sin(t * 4.5 - 1) }
+            return { l, c1: Math.cos(a), s1: Math.sin(a), a, b }
+          })
+        };
+      }
+      let RIG = null;
+      function rigMove(i, x, y) { // x、y 是畫紙單位,回傳位移
+        let X = 0, Y = 0; for (const { l, a, b } of RIG.L) {
+          const w = l.w1[i]; if (!w) continue; let px = x, py = y; const v = l.w2[i] * b;
+          if (v) { const c = Math.cos(v), n = Math.sin(v), dx = px - l.mx, dy = py - l.my; px = l.mx + dx * c - dy * n; py = l.my + dx * n + dy * c }
+          const c = Math.cos(a * w), n = Math.sin(a * w), dx = px - l.ax, dy = py - l.ay; X += l.ax + dx * c - dy * n - x; Y += l.ay + dx * n + dy * c - y
+        }
+        return [X, Y];
+      }
+
+      /* ---------- 把筆畫烤成剪紙角色 ---------- */
+      function bake(ops) {
+        const ink = inkMask(renderAll(ops, -1, false)); if (!ink.some(v => v)) return null;
+        const ext = flood(dil(ink, 3), 0), ls = loops(ext.map(v => v ? 0 : 1)); if (!ls.length) return null;
+        let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+        for (const l of ls) for (let i = 0; i < l.length; i += 2) { a = Math.min(a, l[i]); c = Math.max(c, l[i]); b = Math.min(b, l[i + 1]); d = Math.max(d, l[i + 1]) }
+        a -= 8; b -= 8; c += 8; d += 8; const w = c - a, h = d - b, eyes = ops.some(isEye);
+        const make = (f, shut) => {
+          const s = cv(Math.ceil(w / 2), Math.ceil(h / 2)), g = s.getContext('2d'); g.setTransform(.5, 0, 0, .5, -a / 2, -b / 2);
+          g.beginPath(); for (const l of ls) trace(g, l, f, true); g.fillStyle = '#fff'; g.fill('evenodd'); g.lineWidth = 3; g.strokeStyle = '#1d234038'; g.stroke();
+          g.drawImage(renderAll(ops, f, shut), 0, 0); return s
+        };
+        const open = [0, 1, 2].map(f => make(f, false));
+        return { x: a, y: b, w, h, rig: rigOf(ops, ext, a, b, w, h), open, shut: eyes ? [0, 1, 2].map(f => make(f, true)) : open };
+      }
+
+      /* ---------- 範例 ---------- */
+      const el = (x, y, rx, ry, n = 26) => { const p = []; for (let i = 0; i < n; i++)p.push(Math.round(x + rx * Math.cos(i / n * TAU)), Math.round(y + ry * Math.sin(i / n * TAU))); return p };
+      const blob = (c, ...l) => [{ t: 'b', c, l }, ...l.map(p => ({ t: 'p', c: INK, w: 14, p: [...p, ...p.slice(0, 4)] }))];
+      const pen = (c, w, ...p) => ({ t: 'p', c, w, p });
+      function samples() {
+        const mon = [...blob('#d2371b', [300, 330, 330, 250, 420, 190, 520, 185, 620, 215, 680, 290, 700, 400, 705, 520, 700, 640, 700, 760, 690, 800, 610, 800, 590, 770, 585, 700, 540, 680, 470, 680, 425, 700, 420, 770, 400, 800, 320, 800, 300, 760, 295, 640, 290, 520, 290, 420]),
+        pen(INK, 22, 380, 205, 350, 150, 330, 95), pen(INK, 22, 610, 210, 640, 150, 665, 95), { t: 'e', x: 430, y: 360, r: 58 }, { t: 'e', x: 575, y: 360, r: 58 }, pen(INK, 14, 410, 490, 460, 535, 520, 545, 580, 525, 615, 485), pen('#ffd23e', 34, 400, 620, 402, 622), pen('#ffd23e', 34, 500, 600, 502, 602), pen('#ffd23e', 34, 600, 625, 602, 627)];
+        const fly = [...blob('#ffd23e', el(300, 330, 190, 150)), ...blob('#ffd23e', el(700, 330, 190, 150)), ...blob('#f58bb0', el(340, 570, 130, 110)), ...blob('#f58bb0', el(660, 570, 130, 110)), pen('#2f6fe0', 46, 280, 330, 282, 332), pen('#2f6fe0', 46, 720, 330, 722, 332), ...blob('#2f6fe0', el(500, 450, 62, 220)), pen(INK, 12, 475, 235, 440, 170, 400, 140), pen(INK, 12, 525, 235, 560, 170, 600, 140), { t: 'e', x: 474, y: 320, r: 26 }, { t: 'e', x: 528, y: 320, r: 26 }];
+        const fl = [pen('#2c9a52', 34, 500, 420, 490, 560, 505, 700, 500, 860), ...blob('#2c9a52', el(610, 680, 100, 42)), ...blob('#2c9a52', el(395, 740, 95, 40))];
+        for (let i = 0; i < 7; i++)fl.push(...blob('#fff', el(500 + 145 * Math.cos(i / 7 * TAU), 270 + 145 * Math.sin(i / 7 * TAU), 82, 82, 18)));
+        fl.push(...blob('#ffd23e', el(500, 270, 105, 105)), { t: 'e', x: 465, y: 255, r: 24 }, { t: 'e', x: 535, y: 255, r: 24 }, pen(INK, 11, 465, 305, 500, 322, 535, 305));
+        return [{ ops: mon, m: 'walk', x: .12, y: .88, z: 1, f: 1 }, { ops: fly, m: 'fly', x: .86, y: .36, z: .8, f: 1 }, { ops: fl, m: 'sway', x: .91, y: .8, z: 1.05, f: 1 }];
+      }
+
+      /* ---------- 狀態 ---------- */
+      const W$ = $('world'); let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY)) } catch { }
+      let scene = ['meadow', 'sea', 'space', 'snow', 'city', 'mine'].includes(saved?.scene) ? saved.scene : 'meadow';
+      let cs = [], sel = null, mode = 'draw', ops = Array.isArray(saved?.draft) ? saved.draft : [], past = [], future = [], editing = null, stash = null;
+      let wx = ['rain', 'snow', 'night'].includes(saved?.wx) ? saved.wx : 'sun', snd = saved?.snd !== false, routing = null, party = 0, clean = false, foods = [], bits = [];
+      let bgOps = Array.isArray(saved?.bg) ? saved.bg : [], bgEdit = false, best = saved?.best || {}, nick = String(saved?.nick || ''), together = false, home = null, ready = true, game = null;
+      if (scene === 'mine' && !bgOps.length) scene = 'meadow';
+      let paused = matchMedia('(prefers-reduced-motion:reduce)').matches;
+      const live = o => { const s = bake(o.ops); return s ? { dir: Math.random() < .5 ? -1 : 1, ph: Math.random() * 9, sx: 1, pk: 9, v: 1, say: '', path: null, ...o, s } : null };
+      const fill = () => { for (const o of (Array.isArray(saved?.cs) ? saved.cs : samples())) { try { const c = live(o); if (c) cs.push(c) } catch { } }; for (const c of cs) c.p = 1 };
+      {
+        const need = [ops, bgOps, ...(saved?.cs || []).map(c => c.ops || [])].flat().some(o => o?.t === 'i');
+        if (need) { ready = false; loadImgs([ops, bgOps, ...(saved?.cs || []).map(c => c.ops || [])]).then(() => { fill(); ready = true; back = null; redraw() }) } else fill()
+      }
+      let fullWarn = 0;
+      function save() { if (!ready) return; if (together) pushMine(); try { localStorage.setItem(KEY, JSON.stringify({ scene, wx, snd, bg: bgOps, best, nick, draft: stash || ops, cs: (home || cs).map(({ ops, m, x, y, z, f, v, say, path }) => ({ v, say, path, ops, m, x: +x.toFixed(3), y: +y.toFixed(3), z, f })) })) } catch (e) { if (e?.name === 'QuotaExceededError' && !fullWarn++) toast('瀏覽器的儲存空間滿了,新的內容不會保留,請刪掉一些照片角色') } }
+      let tt; function toast(msg, label, fn) { $('toast').firstElementChild.textContent = msg; $('tact').hidden = !label; $('tact').textContent = label || ''; $('tact').onclick = () => { $('toast').hidden = true; fn() }; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => $('toast').hidden = true, label ? 7000 : 3200) }
+
+      /* ---------- 音效(合成,不用音檔) ---------- */
+      let ac = null;
+      function beep(f, d = .12, type = 'triangle', vol = .16, at = 0, to = f) {
+        if (!snd) return; try {
+          ac ||= new (window.AudioContext || webkitAudioContext)(); if (ac.state === 'suspended') ac.resume().catch(() => { });
+          const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + d);
+          g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d)
+        } catch { }
+      }
+      const sPop = () => beep(300, .16, 'sine', .25, 0, 820), sEat = () => [0, .1, .2].forEach(t => beep(220, .07, 'square', .07, t, 130)), sBorn = () => [392, 523, 659, 784].forEach((f, i) => beep(f, .2, 'triangle', .16, i * .09));
+      function tune() { const m = [523, 659, 784, 659, 880, 784, 659, 587, 523, 587, 659, 784, 1047, 880, 784, 659]; for (let i = 0; i < 32; i++) { beep(m[i % 16], .18, 'triangle', .13, i * .2); if (i % 2 === 0) beep(i % 8 < 4 ? 131 : 175, .16, 'sine', .25, i * .2, 65) } }
+
+      /* ---------- 畫紙 ---------- */
+      const paper = $('paper'), pg = paper.getContext('2d'), base = cv(1000, 900), bg = base.getContext('2d');
+      let tool = 'p', color = INK, width = 22, cur = null, shape = 'circle', stk = 'eye', mir = false, org = null;
+      const flipOp = o => o.p ? { ...o, p: o.p.map((v, i) => i % 2 ? v : 1000 - v) } : { ...o, x: 1000 - o.x, fl: -(o.fl || 1), rot: -(o.rot || 0) };
+      const both = o => mir ? [o, flipOp(o)] : [o];
+      function outline(k, x0, y0, x1, y1) {
+        const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = Math.abs(x1 - x0) / 2, ry = Math.abs(y1 - y0) / 2, p = [];
+        if (k === 'circle' || k === 'heart') {
+          for (let i = 0; i <= 40; i++) {
+            const a = i / 40 * TAU; if (k === 'circle') p.push(cx + rx * Math.cos(a), cy + ry * Math.sin(a));
+            else p.push(cx + rx * Math.pow(Math.sin(a), 3), cy - ry * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a) + 2.5) / 14.5)
+          }
+        }
+        else {
+          let v; if (k === 'line') v = [[x0, y0], [x1, y1]]; else if (k === 'rect') v = [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]; else if (k === 'tri') v = [[cx, cy - ry], [cx + rx, cy + ry], [cx - rx, cy + ry], [cx, cy - ry]];
+          else v = Array.from({ length: 11 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? .45 : 1; return [cx + rx * q * Math.cos(a), cy + ry * q * Math.sin(a)] });
+          // 轉角重複三個點,曲線平滑後仍保持尖角
+          v.forEach(([x, y], i) => { if (i) { const [a, b] = v[i - 1]; for (let j = 1; j < 8; j++)p.push(a + (x - a) * j / 8, b + (y - b) * j / 8) } p.push(x, y, x, y, x, y) })
+        }
+        return p.map(Math.round);
+      }
+      const COL = [INK, '#ffffff', '#8b5a35', '#d2371b', '#f5822a', '#ffd23e', '#2c9a52', '#38c0b4', '#2f6fe0', '#8fd0f5', '#f58bb0'];
+      $('sw').innerHTML = COL.map((c, i) => `<button id="c${i}" data-c="${c}" aria-label="${['黑', '白', '棕', '紅', '橘', '黃', '綠', '青', '藍', '天藍', '粉紅'][i]}色"><i style="background:${c}"></i></button>`).join('') + '<label title="自選顏色"><i id="ci" style="background:conic-gradient(#d2371b,#ffd23e,#2c9a52,#2f6fe0,#f58bb0,#d2371b)"></i><input type="color" id="cc" value="#aa66cc" aria-label="自選顏色"></label>';
+      /* 調整貼紙:psel 是選到的貼紙,adj 是正在拖曳的動作;開著「對稱」時另一邊的雙胞胎一起動 */
+      let psel = -1, adj = null;
+      const isStk = o => !!o && (o.t === 'e' || o.t === 'm' || o.t === 'i'), picked = () => 'kv'.includes(tool) && isStk(ops[psel]) ? ops[psel] : null;
+      const px = () => 1000 / (paper.getBoundingClientRect().width || 1000);
+      const grips = o => { const h = o.r * 1.2 + 8, a = (o.rot || 0), at = (u, v) => [clamp(o.x + (u * Math.cos(a) - v * Math.sin(a)) * h, 28, 972), clamp(o.y + (u * Math.sin(a) + v * Math.cos(a)) * h, 28, 872)]; return { h, turn: at(1, 1), del: at(1, -1) } };
+      const twinOf = i => { const a = ops[i]; return mir ? ops.findIndex((o, j) => j !== i && o.t === a.t && o.k === a.k && Math.abs(o.x - 1000 + a.x) < 4 && Math.abs(o.y - a.y) < 4) : -1 };
+      const withStk = (i, n, t) => ops.map((o, j) => j === i ? n : j === t ? flipOp(n) : o);
+      const hitStk = (x, y) => { for (let i = ops.length - 1; i >= 0; i--)if (isStk(ops[i]) && Math.hypot(x - ops[i].x, y - ops[i].y) < Math.max(ops[i].r * 1.05, 16 * px())) return i; return -1 };
+      function startAdj(i, m, x, y, fresh) { const o = ops[i]; psel = i; adj = { i, m, o, n: o, x, y, t: twinOf(i), fresh, moved: false, d: Math.max(8, Math.hypot(x - o.x, y - o.y)), a: Math.atan2(y - o.y, x - o.x) } }
+      function moveAdj(x, y) {
+        const { o, m } = adj; if (!adj.moved && Math.hypot(x - adj.x, y - adj.y) < 5 * px()) return; adj.moved = true;
+        if (m === 'move') adj.n = { ...o, x: Math.round(clamp(o.x + x - adj.x, 0, 1000)), y: Math.round(clamp(o.y + y - adj.y, 0, 900)) };
+        else {
+          let rot = (o.rot || 0) + Math.atan2(y - o.y, x - o.x) - adj.a; const q = Math.round(rot / (Math.PI / 4)) * Math.PI / 4; if (Math.abs(rot - q) < .06) rot = q; // 接近 45 度倍數時吸附
+          adj.n = { ...o, r: Math.round(clamp(o.r * Math.hypot(x - o.x, y - o.y) / adj.d, 12, 420)), rot: +rot.toFixed(3) }
+        }
+        show();
+      }
+      function doAdj(a) {
+        const o = picked(); if (!o) return; const i = psel, t = twinOf(i), set = q => commit(withStk(i, { ...o, ...q }, t), i);
+        if (a === 'big' || a === 'small') set({ r: Math.round(clamp(o.r * (a === 'big' ? 1.15 : 1 / 1.15), 12, 420)) });
+        else if (a === 'left' || a === 'right') set({ rot: +((o.rot || 0) + (a === 'left' ? -1 : 1) * Math.PI / 12).toFixed(3) });
+        else if (a === 'flip') set({ fl: -(o.fl || 1) });
+        else {
+          const rest = ops.filter((_, j) => j !== i && j !== t), mine = t < 0 ? [o] : [ops[t], o];
+          if (a === 'del') commit(rest); else if (a === 'top') commit([...rest, ...mine], ops.length - 1); else commit([...mine, ...rest], mine.length - 1)
+        }
+      }
+      let jk = 'leg'; const JN = { arm: '手臂', leg: '腿', head: '頭', tail: '尾巴' }, JC = { arm: '#2f6fe0', leg: '#d2371b', head: '#2c9a52', tail: '#f5822a' };
+      function drawJoints() {
+        if (tool !== 'j') return; const k = px(); pg.save(); pg.lineCap = 'round'; pg.textAlign = 'center'; pg.textBaseline = 'middle'; pg.font = 15 * k + 'px Huninn,sans-serif';
+        for (const o of [...ops.filter(o => o.t === 'j'), ...(cur?.t === 'j' ? both(cur) : [])]) {
+          const [a, b, x, y] = o.p, c = JC[o.k];
+          for (const [w, q] of [[8, '#fff'], [4, c]]) { pg.strokeStyle = q; pg.lineWidth = w * k; pg.beginPath(); pg.moveTo(a, b); pg.lineTo(x, y); pg.stroke() }
+          pg.lineWidth = 2.5 * k; pg.strokeStyle = '#fff'; for (const [u, v, q, f] of [[a, b, 9, c], [(a + x) / 2, (b + y) / 2, 5, c], [x, y, 7, '#fff']]) { pg.beginPath(); pg.arc(u, v, q * k, 0, TAU); pg.fillStyle = f; pg.fill(); pg.strokeStyle = f === '#fff' ? c : '#fff'; pg.stroke() }
+          pg.lineWidth = 4 * k; pg.strokeStyle = '#fff'; pg.strokeText(JN[o.k], a, b - 20 * k); pg.fillStyle = c; pg.fillText(JN[o.k], a, b - 20 * k)
+        }
+        pg.restore();
+      }
+      const hitJoint = (x, y) => ops.findLastIndex(o => { if (o.t !== 'j') return false; const [a, b, c, d] = o.p, l = (c - a) ** 2 + (d - b) ** 2 || 1, t = clamp(((x - a) * (c - a) + (y - b) * (d - b)) / l, 0, 1); return Math.hypot(x - a - t * (c - a), y - b - t * (d - b)) < 14 * px() });
+      // 畫背景時標出目前螢幕看得到的範圍
+      function drawCrop() { if (!bgEdit) return; const q = Math.max(W / 1000, H / 900), w = W / q, h = H / q, k = px(); pg.save(); pg.strokeStyle = '#d2371b'; pg.lineWidth = 2 * k; pg.setLineDash([8 * k, 7 * k]); pg.strokeRect((1000 - w) / 2 + k, (900 - h) / 2 + k, w - 2 * k, h - 2 * k); pg.restore() }
+      function drawGrips() {
+        const o = adj ? adj.n : picked(); if (!o) return; const k = px(), { h, turn, del } = grips(o), R = 12 * k; pg.save(); pg.lineJoin = pg.lineCap = 'round';
+        pg.save(); pg.translate(o.x, o.y); pg.rotate(o.rot || 0); pg.strokeStyle = '#d2371b'; pg.lineWidth = 2 * k; pg.setLineDash([6 * k, 5 * k]); pg.strokeRect(-h, -h, h * 2, h * 2); pg.restore();
+        const dot = ([x, y], c) => { pg.beginPath(); pg.arc(x, y, R, 0, TAU); pg.fillStyle = c; pg.fill(); pg.strokeStyle = '#fff'; pg.lineWidth = 2.5 * k; pg.stroke(); pg.beginPath() };
+        dot(turn, '#d2371b'); { const [x, y] = turn, q = R * .52; pg.lineWidth = 2.2 * k; pg.arc(x, y, q, -.4, Math.PI * 1.35); pg.stroke(); const ax = x + q * Math.cos(-.4), ay = y + q * Math.sin(-.4); pg.beginPath(); pg.moveTo(ax - 4 * k, ay - 1 * k); pg.lineTo(ax + .5 * k, ay - 3.5 * k); pg.lineTo(ax + 3 * k, ay + 1.5 * k); pg.stroke() }
+        if (!adj) { dot(del, INK); const [x, y] = del, q = R * .38; pg.lineWidth = 2.4 * k; pg.moveTo(x - q, y - q); pg.lineTo(x + q, y + q); pg.moveTo(x + q, y - q); pg.lineTo(x - q, y + q); pg.stroke() }
+        pg.restore();
+      }
+      $('adj').onclick = e => { const a = e.target.dataset.a; if (a) doAdj(a) };
+      $('t-joint').onclick = () => { tool = tool === 'j' ? 'p' : 'j'; if (tool === 'j') toast('選部位,再從根部(肩膀、大腿)拖到末端。點一下線可以刪除'); show(); sync() };
+      $('jts').onclick = e => { const k = e.target.dataset.k; if (k === undefined) return; if (k) jk = k; else if (ops.some(o => o.t === 'j')) commit(ops.filter(o => o.t !== 'j')); sync() };
+
+      /* ---------- 照片:底圖、去背、背景 ---------- */
+      let under = null, shotC = null, cutC = null;
+      function drawUnder() { const g = $('under').getContext('2d'); g.clearRect(0, 0, 1000, 900); if (!under) return; const q = Math.min(1000 / under.width, 900 / under.height), w = under.width * q, h = under.height * q; g.globalAlpha = $('uop').value / 100; g.drawImage(under, (1000 - w) / 2, (900 - h) / 2, w, h); g.globalAlpha = 1 }
+      $('uop').oninput = drawUnder; $('urm').onclick = () => { under = null; drawUnder(); sync() };
+      $('photo').onclick = $('pre').onclick = () => $('pf').click(); $('px').onclick = () => $('pm').close();
+      $('pf').onchange = () => {
+        const f = $('pf').files[0]; $('pf').value = ''; if (!f) return; const im = new Image(), u = URL.createObjectURL(f);
+        im.onload = () => {
+          const q = Math.min(1, 1000 / Math.max(im.naturalWidth, im.naturalHeight)); shotC = cv(Math.max(1, Math.round(im.naturalWidth * q)), Math.max(1, Math.round(im.naturalHeight * q))); shotC.getContext('2d').drawImage(im, 0, 0, shotC.width, shotC.height); URL.revokeObjectURL(u);
+          $('pbg').hidden = !bgEdit; $('pcut').hidden = $('thrrow').hidden = bgEdit; preview(); if (!$('pm').open) $('pm').showModal()
+        };
+        im.onerror = () => { URL.revokeObjectURL(u); toast('這個檔案打不開,換一張 JPG 或 PNG 試試') }; im.src = u
+      };
+      $('thr').oninput = () => preview();
+      function preview() { const c = bgEdit ? shotC : (cutC = cutout(shotC, $('thr').value / 100)).full, v = $('pv'); v.width = c.width; v.height = c.height; v.getContext('2d').drawImage(c, 0, 0) }
+      // 用照片四邊估計紙張的顏色與光線漸層,和它差很多的就是圖案;被線條圍住的內部也保留
+      function cutout(src, thr) {
+        const q = Math.min(1, 460 / Math.max(src.width, src.height)), w = Math.max(8, Math.round(src.width * q)), h = Math.max(8, Math.round(src.height * q)), out = cv(w, h), g = out.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0, w, h);
+        const I = g.getImageData(0, 0, w, h), d = I.data, n = w * h, e = Math.max(2, Math.round(Math.min(w, h) * .03)), P = [];
+        for (let y = 0; y < h; y++)for (let x = 0; x < w; x++)if (x < e || y < e || x >= w - e || y >= h - e) P.push(y * w + x);
+        const fit = (ch, set) => {
+          let S = [0, 0, 0, 0, 0, 0, 0, 0, 0]; for (const i of set) { const x = i % w / w, y = Math.floor(i / w) / h, v = d[i * 4 + ch]; S[0]++; S[1] += x; S[2] += y; S[3] += x * x; S[4] += x * y; S[5] += y * y; S[6] += v; S[7] += v * x; S[8] += v * y }
+          const [a, b, c, D, E, F, u, v, z] = S, det = a * (D * F - E * E) - b * (b * F - E * c) + c * (b * E - D * c); if (Math.abs(det) < 1e-6) return [u / (a || 1), 0, 0];
+          return [(u * (D * F - E * E) - b * (v * F - E * z) + c * (v * E - D * z)) / det, (a * (v * F - E * z) - u * (b * F - E * c) + c * (b * z - v * c)) / det, (a * (D * z - v * E) - b * (b * z - v * c) + u * (b * E - D * c)) / det]
+        };
+        const at = (m, i) => m[0] + m[1] * (i % w) / w + m[2] * Math.floor(i / w) / h; let M = [0, 1, 2].map(c => fit(c, P));
+        for (let k = 0; k < 2; k++) { const good = P.filter(i => [0, 1, 2].every(c => Math.abs(d[i * 4 + c] - at(M[c], i)) < 38)); if (good.length > P.length * .25) M = [0, 1, 2].map(c => fit(c, good)) }
+        let ink = new Uint8Array(n); for (let i = 0; i < n; i++) { let m = 0; for (let c = 0; c < 3; c++)m = Math.max(m, Math.abs(d[i * 4 + c] - at(M[c], i))); ink[i] = m > thr * 255 ? 1 : 0 }
+        // 去掉小雜點
+        const seen = new Uint8Array(n), min = Math.max(20, n * .0005); for (let i = 0; i < n; i++)if (ink[i] && !seen[i]) { const l = [i]; seen[i] = 1; for (let k = 0; k < l.length; k++) { const j = l[k], x = j % w; for (const t of [x ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w]) if (t >= 0 && t < n && ink[t] && !seen[t]) { seen[t] = 1; l.push(t) } } if (l.length < min) for (const j of l) ink[j] = 0 }
+        const grow = (m, k) => { while (k--) { const r = m.slice(); for (let i = 0; i < n; i++)if (!m[i]) { const x = i % w; if (x && m[i - 1] || x < w - 1 && m[i + 1] || i >= w && m[i - w] || i < n - w && m[i + w]) r[i] = 1 } m = r } return m };
+        const wall = grow(ink, 2); let ext = new Uint8Array(n); const st = []; const add = i => { if (!ext[i] && !wall[i]) { ext[i] = 1; st.push(i) } };
+        for (let x = 0; x < w; x++) { add(x); add(n - 1 - x) } for (let y = 0; y < h; y++) { add(y * w); add(y * w + w - 1) }
+        while (st.length) { const i = st.pop(), x = i % w; if (x) add(i - 1); if (x < w - 1) add(i + 1); if (i >= w) add(i - w); if (i < n - w) add(i + w) }
+        ext = grow(ext, 2); const paperish = (M[0][0] + M[1][0] + M[2][0]) / 3 + (M[0][1] + M[1][1] + M[2][1] + M[0][2] + M[1][2] + M[2][2]) / 6 > 115; let a = w, b = h, c = -1, f = -1;
+        for (let i = 0; i < n; i++) {
+          if (ext[i] && !ink[i]) { d[i * 4 + 3] = 0; continue } const x = i % w, y = Math.floor(i / w); a = Math.min(a, x); c = Math.max(c, x); b = Math.min(b, y); f = Math.max(f, y);
+          if (paperish) for (let k = 0; k < 3; k++)d[i * 4 + k] = Math.min(255, d[i * 4 + k] / Math.max(60, at(M[k], i)) * 258)
+        }
+        g.putImageData(I, 0, 0); return { full: out, box: c < 0 ? null : [a, b, c - a + 1, f - b + 1] };
+      }
+      const toOp = (c, r) => { let d = c.toDataURL('image/webp', .86); return { t: 'i', d, x: 500, y: 450, r, a: +(c.width / c.height).toFixed(4) } };
+      async function addPhoto(c, r, first) { const o = toOp(c, r); await loadImgs([[o]]); $('pm').close(); if (first) commit([o, ...ops]); else { tool = 'v'; commit([...ops, o], ops.length) } }
+      $('pcut').onclick = () => { const b = cutC?.box; if (!b || b[2] < 8 || b[3] < 8) return toast('找不到圖案,把去背強度調低一點'); const c = cv(b[2], b[3]); c.getContext('2d').drawImage(cutC.full, -b[0], -b[1]); addPhoto(c, Math.round(Math.max(b[2], b[3]) * Math.min(800 / b[2], 740 / b[3]) / 2)) };
+      $('ptrace').onclick = () => { under = shotC; $('pm').close(); drawUnder(); sync(); toast('照著描就好,底圖不會變成角色的一部分') };
+      $('pbg').onclick = () => { const q = Math.max(1000 / shotC.width, 900 / shotC.height), r = Math.max(shotC.width, shotC.height) * q / 2; addPhoto(shotC, Math.ceil(r), true) };
+      $('bgedit').onclick = () => editBg();
+      function editBg() { if (editing || bgEdit) endEdit(); stash = ops; bgEdit = true; ops = bgOps; psel = -1; past = []; future = []; sel = null; if (tool === 'j') tool = 'p'; redraw(); setMode('draw'); toast('紅色虛線內是目前螢幕看得到的範圍') }
+      let inked = ''; $('cats').innerHTML = Object.entries(CATS).map(([k, [n]]) => `<button id="cat-${k}" data-k="${k}">${n}</button>`).join('');
+      $('cats').onclick = e => { const k = e.target.dataset.k; if (k && k !== cat) { cat = k; stk = CATS[k][1][0]; $('stks').scrollLeft = 0; sync() } };
+      $('stks').innerHTML = Object.values(CATS).flatMap(c => c[1]).map(k => [k, FACE[k]]).map(([k, [n]]) => `<button id="k-${k}" data-k="${k}" aria-label="${n}" title="${n}"><canvas width="96" height="96"></canvas></button>`).join('');
+      function show() { pg.clearRect(0, 0, 1000, 900); pg.drawImage(adj?.moved ? renderAll(withStk(adj.i, adj.n, adj.t), -1, false) : base, 0, 0); if (cur) for (const o of both(cur)) paint(pg, o, -1); drawGrips(); drawJoints(); drawCrop() }
+      function redraw() { bg.clearRect(0, 0, 1000, 900); bg.drawImage(renderAll(ops, -1, false), 0, 0); show(); sync() }
+      function commit(n, keep = -1) { past.push(ops); if (past.length > 80) past.shift(); future = []; ops = n; psel = keep; redraw(); save() }
+      function sync() {
+        $('hint').hidden = !!(ops.length || cur || under || bgEdit); $('undo').disabled = !past.length; $('redo').disabled = !future.length; $('clear').disabled = $('alive').disabled = !ops.length;
+        for (const b of $('tools').children) b.setAttribute('aria-pressed', b.dataset.t === tool);
+        for (const b of $('size').children) b.setAttribute('aria-pressed', +b.dataset.w === width);
+        let hit = false; for (const b of $('sw').children) { const on = b.dataset.c === color; hit ||= on; b.classList.toggle('on', on) }
+        $('sw').lastElementChild.classList.toggle('on', !hit);
+        $('shapes').hidden = tool !== 's'; $('adj').hidden = tool !== 'v'; $('jts').hidden = tool !== 'j'; for (const b of $('jts').children) if (b.dataset.k) b.setAttribute('aria-pressed', b.dataset.k === jk); $('t-joint').setAttribute('aria-pressed', tool === 'j'); $('t-joint').hidden = bgEdit; $('urow').hidden = !under; $('bgedit').hidden = scene !== 'mine' || bgEdit; for (const b of $('adj').children) b.disabled = !picked(); $('stks').hidden = $('cats').hidden = tool !== 'k';
+        for (const b of $('cats').children) b.setAttribute('aria-pressed', b.dataset.k === cat);
+        for (const b of $('shapes').children) b.setAttribute('aria-pressed', b.dataset.k === shape);
+        for (const b of $('stks').children) b.setAttribute('aria-pressed', b.dataset.k === stk);
+        if (tool === 'k' && inked !== color + cat) { inked = color + cat; for (const b of $('stks').children) { const k = b.dataset.k; b.hidden = !CATS[cat][1].includes(k); if (b.hidden) continue; const g = b.firstChild.getContext('2d'); g.clearRect(0, 0, 96, 96); paint(g, k === 'eye' ? { t: 'e', x: 48, y: 48, r: 30 } : { t: 'm', k, c: color, x: 48, y: 48, r: /^ear/.test(k) ? 38 : ART[k] ? 33 : 30 }, -1) } }
+        $('mir').setAttribute('aria-pressed', mir); $('sheet').classList.toggle('mir', mir);
+        $('scene').value = scene; $('wx').value = wx; $('wx').hidden = scene === 'sea' || scene === 'space'; $('snd').textContent = snd ? '聲音開' : '聲音關';
+        if (sel) { $('speed').textContent = '速度 ' + sel.v + '×'; $('route').textContent = sel.path ? '取消路線' : '畫路線'; if ($('say').value !== sel.say) $('say').value = sel.say }
+        $('route').setAttribute('aria-pressed', !!routing);
+        $('pause').textContent = paused ? '播放' : '暫停';
+        $('back').textContent = bgEdit ? '取消' : editing ? '取消修改' : '先看世界'; $('alive').textContent = bgEdit ? '當成背景' : editing ? '改好了' : '讓它動起來';
+        $('dock').hidden = !sel || (together && !sel.own); $('tog').hidden = !together; $('kick').hidden = !(together && owner && sel && !sel.own); $('together').textContent = together ? '回我的世界' : '同樂世界'; for (const b of $('moves').children) b.setAttribute('aria-pressed', b.dataset.m === sel?.m);
+        $('next').disabled = cs.length < 2;
+      }
+      function bucket(x, y) {
+        // 點到已經上色的地方就換色
+        for (let i = ops.length - 1; i >= 0; i--) {
+          const o = ops[i]; if (o.t === 'm' && Math.hypot(x - o.x, y - o.y) < o.r * .8 && (ART[o.k] || /^(cat|brow|nose|pig|ear|beard|whisk)/.test(o.k))) { if (o.c !== color) commit(ops.map((q, j) => j === i ? { ...q, c: color } : q)); return }
+          if (!'bpr'.includes(o.t)) continue;
+          bg.beginPath(); let hit;
+          if (o.t === 'b') { o.l.forEach(l => trace(bg, l, -1, true)); hit = bg.isPointInPath(x, y, 'evenodd') } else { trace(bg, o.p, -1); bg.lineWidth = o.w; bg.lineCap = 'round'; hit = bg.isPointInStroke(x, y) }
+          if (hit && bg.getImageData(x, y, 1, 1).data[3] > 120) { if (o.t === 'r' || o.c !== color) commit(ops.map((q, j) => j === i ? { ...q, t: q.t === 'r' ? 'p' : q.t, c: color } : q)); return }
+        }
+        const wall = dil(inkMask(base), 1), cx = Math.floor(x / 4) + 4, cy = Math.floor(y / 4) + 4; let s = -1;
+        for (let r = 0; r < 4 && s < 0; r++)for (let dy = -r; dy <= r; dy++)for (let dx = -r; dx <= r; dx++) { const i = (cy + dy) * GW + cx + dx; if (s < 0 && !wall[i]) s = i }
+        if (s < 0) return toast('這裡太小,填不進去');
+        const m = flood(wall, s); if (m[0] && !bgEdit) return toast('線條沒有圍起來,先把缺口補上再填色');
+        const l = loops(dil(m, 2)); if (!l.length) return toast('這裡太小,填不進去');
+        let at = ops.map(o => o.t).lastIndexOf('x') + 1; while (ops[at]?.t === 'b') at++;
+        commit([...ops.slice(0, at), { t: 'b', c: color, l }, ...ops.slice(at)]);
+      }
+      const pos = e => { const r = paper.getBoundingClientRect(); return [Math.round(clamp((e.clientX - r.left) / r.width * 1000, 0, 999)), Math.round(clamp((e.clientY - r.top) / r.height * 900, 0, 899))] };
+      let pid = null;
+      function place(x, y) { const R = { 10: 26, 22: 44, 46: 74 }[width], n = both(stk === 'eye' ? { t: 'e', x, y, r: R } : { t: 'm', k: stk, c: color, x, y, r: Math.round(R * FACE[stk][1]), fl: x > 500 && !/^(note|bolt|zzz)$/.test(stk) ? -1 : 1 }); commit([...ops, ...n], ops.length) }
+      paper.onpointerdown = e => {
+        if (pid !== null || e.button) return; e.preventDefault(); const [x, y] = pos(e);
+        if (tool === 'b') return bucket(x, y);
+        if (tool === 'j') { pid = e.pointerId; paper.setPointerCapture(pid); org = [x, y]; cur = { t: 'j', k: jk, p: [x, y, x, y] }; return show() }
+        const now = picked();
+        if (now) {
+          const G = grips(now), near = q => Math.hypot(x - q[0], y - q[1]) < 20 * px();
+          if (near(G.del)) return doAdj('del');
+          const m = near(G.turn) ? 'turn' : Math.hypot(x - now.x, y - now.y) < now.r * 1.05 ? 'move' : '';
+          if (m) { pid = e.pointerId; paper.setPointerCapture(pid); startAdj(psel, m, x, y); return show() }
+        }
+        if (tool === 'v') {
+          const i = hitStk(x, y); if (i < 0) { psel = -1; show(); sync(); if (!ops.some(isStk)) toast('紙上還沒有貼紙,先用「貼紙」貼一個'); return }
+          pid = e.pointerId; paper.setPointerCapture(pid); startAdj(i, 'move', x, y); show(); return sync()
+        }
+        if (tool === 'k') { place(x, y); pid = e.pointerId; paper.setPointerCapture(pid); startAdj(psel, 'move', x, y, true); return show() }
+        org = [x, y];
+        pid = e.pointerId; paper.setPointerCapture(pid); cur = { t: tool === 's' ? 'p' : tool, c: color, w: tool === 'x' ? width * 1.7 : width, p: [x, y] }; show(); sync();
+      };
+      paper.onpointermove = e => {
+        if (e.pointerId === pid && adj) return moveAdj(...pos(e)); if (e.pointerId !== pid || !cur) return;
+        if (tool === 'j') { cur = { ...cur, p: [...org, ...pos(e)] }; return show() }
+        if (tool === 's') { cur = { ...cur, p: outline(shape, ...org, ...pos(e)) }; return show() }
+        const evs = e.getCoalescedEvents?.() || []; for (const v of evs.length ? evs : [e]) { const [x, y] = pos(v), p = cur.p, n = p.length; if (Math.hypot(x - p[n - 2], y - p[n - 1]) > 5) p.push(x, y) } show()
+      };
+      const up = e => {
+        if (e.pointerId !== pid) return; pid = null;
+        if (adj) { const a = adj; adj = null; if (e.type === 'pointercancel') show(); else if (a.moved) commit(withStk(a.i, a.n, a.t), a.i); else if (tool === 'k' && a.m === 'move' && !a.fresh) place(a.x, a.y); else show(); return }
+        const o = cur; cur = null;
+        if (o?.t === 'j') { const [a, b, c, d] = o.p; if (Math.hypot(c - a, d - b) > 40) { if (ops.filter(q => q.t === 'j').length > 9) toast('關節最多 10 個'); else return commit([...ops, ...both(o)]) } else { const i = hitJoint(a, b); if (i >= 0) return commit(ops.filter((_, j) => j !== i)) } show(); return sync() }
+        if (o && !(tool === 's' && o.p.length < 4)) commit([...ops, ...both(o)]); else { show(); sync() }
+      };
+      paper.onpointerup = up; paper.onpointercancel = up;
+      $('tools').onclick = e => { const t = e.target.closest('button')?.dataset.t; if (t) { tool = t; if (t === 'v' && !isStk(ops[psel])) psel = ops.findLastIndex(isStk); show(); sync() } };
+      $('size').onclick = e => { const w = e.target.closest('button')?.dataset.w; if (w) { width = +w; sync() } };
+      const pick = c => { color = c; const o = tool === 'v' && picked(); if (o && o.t === 'm' && o.c !== c) { commit(withStk(psel, { ...o, c }, twinOf(psel)), psel); return } if ('xrj'.includes(tool)) tool = 'p'; sync() };
+      $('sw').onclick = e => { const c = e.target.closest('button')?.dataset.c; if (c) pick(c) };
+      $('cc').oninput = e => { $('ci').style.background = e.target.value; pick(e.target.value) };
+      $('shapes').onclick = e => { const k = e.target.dataset.k; if (k) { shape = k; sync() } }; $('stks').onclick = e => { const k = e.target.dataset.k; if (k) { stk = k; sync() } };
+      $('mir').onclick = () => { mir = !mir; show(); sync() };
+      const IDEAS = ['會飛的鞋子', '戴帽子的章魚', '愛睡覺的雲', '長腳的西瓜', '害羞的機器人', '三隻眼睛的貓', '穿雨衣的恐龍', '會跳舞的仙人掌', '騎掃把的企鵝', '生氣的包子', '住在杯子裡的鯨魚', '開心的牙刷']; let idea = Math.floor(Math.random() * 12);
+      $('idea').onclick = () => { idea = (idea + 1) % IDEAS.length; $('topic').textContent = '畫一個「' + IDEAS[idea] + '」'; $('idea').textContent = '換一個題目' };
+      const undo = () => { if (past.length && !cur) { const n = ops.length; future.push(ops); ops = past.pop(); if (ops.length !== n) psel = -1; redraw(); save() } }, redo = () => { if (future.length && !cur) { const n = ops.length; past.push(ops); ops = future.pop(); if (ops.length !== n) psel = -1; redraw(); save() } };
+      $('undo').onclick = undo; $('redo').onclick = redo; $('clear').onclick = () => commit([]);
+      addEventListener('keydown', e => {
+        const o = mode === 'draw' && !adj && !/INPUT|SELECT/.test(e.target.tagName) && picked(); if (!o || e.ctrlKey || e.metaKey || e.altKey) return;
+        const d = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[e.key];
+        if (d) { e.preventDefault(); commit(withStk(psel, { ...o, x: clamp(o.x + d[0], 0, 1000), y: clamp(o.y + d[1], 0, 900) }, twinOf(psel)), psel) } else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); doAdj('del') }
+      });
+      addEventListener('keydown', e => { if (mode !== 'draw' || !(e.ctrlKey || e.metaKey)) return; const k = e.key.toLowerCase(); if (k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo() } else if (k === 'y') { e.preventDefault(); redo() } });
+
+      /* ---------- 切換畫畫 / 世界 ---------- */
+      const MOVES = { auto: '隨興', follow: '跟著你', walk: '走路', run: '奔跑', hop: '跳跳', crawl: '蠕動', moon: '倒退走', roll: '滾動', flip: '後空翻', bounce: '彈彈球', swim: '游泳', fly: '飛翔', float: '漂浮', leaf: '飄落', swing: '盪鞦韆', rocket: '火箭', sway: '搖擺', dance: '跳舞', jelly: '果凍', spin: '轉圈', shiver: '發抖', sleep: '睡覺' };
+      const AIR = { swim: 1, fly: 1, float: 1, bounce: 1, leaf: 1, swing: 1, follow: 1 }, STILL = { sway: 1, dance: 1, jelly: 1, spin: 1, shiver: 1, sleep: 1, swing: 1, rocket: 1 }, AUTO = ['walk', 'hop', 'run', 'dance', 'flip', 'jelly', 'crawl', 'spin', 'float', 'sleep', 'moon'];
+      $('moves').innerHTML = Object.entries(MOVES).map(([k, v]) => `<button id="m-${k}" data-m="${k}">${v}</button>`).join('');
+      function setMode(m) { mode = m; $('draw').hidden = m !== 'draw'; $('play').hidden = m !== 'play'; $('gm').hidden = m !== 'game'; sync() }
+      function endEdit() { psel = -1; editing = null; bgEdit = false; if (stash) { ops = stash; stash = null } else ops = []; past = []; future = [] }
+      $('alive').onclick = () => {
+        if (bgEdit) { bgOps = ops; endEdit(); scene = 'mine'; back = null; redraw(); setMode('play'); save(); return }
+        const s = bake(ops); if (!s) return toast('紙上還沒有東西,先畫幾筆吧');
+        if (!editing && crowded()) return toast(limitMsg());
+        const r = paper.getBoundingClientRect(), k = r.width / 1000;
+        const from = { x: r.left + (s.x + s.w / 2) * k, y: r.top + (s.y + s.h) * k, k };
+        let c = editing;
+        if (c) { c.ops = ops; c.s = s }
+        else { const m = { sea: 'swim', space: 'float' }[scene] || 'walk'; const ey = ops.filter(isEye), mx = ey.reduce((a, o) => a + o.x, 0) / ey.length; c = { ops, s, m, x: .3 + Math.random() * .4, y: AIR[m] ? .5 : .88, z: 1, f: ey.length && mx < s.x + s.w * .4 ? -1 : 1, dir: 1, ph: 0, sx: 1, pk: 9, v: 1, say: '', path: null }; if (together) Object.assign(c, { own: true, id: nid(), nick: nick || '朋友', who: uid }); cs.push(c) }
+        sBorn(); c.from = from; c.p = 0; sel = c; endEdit(); redraw(); setMode('play'); save();
+        if (paused) toast('動畫目前是暫停的', '播放', () => { paused = false; sync() });
+      };
+      $('back').onclick = () => { if (bgEdit && !bgOps.length && scene === 'mine') scene = 'meadow'; if (editing || bgEdit) endEdit(); sel = sel || cs.filter(c => !together || c.own).at(-1) || null; redraw(); setMode('play') };
+      $('more').onclick = () => { sel = null; routing = null; setMode('draw') };
+      $('moves').onclick = e => { const m = e.target.closest('button')?.dataset.m; if (m && sel) { sel.m = m; sel.by = sel.rest = 0; if (m === 'follow') toast('移動滑鼠或點一下畫面,它會跟過去'); sync(); save() } };
+      $('small').onclick = () => { sel.z = clamp(sel.z / 1.2, .4, 2.5); save() }; $('big').onclick = () => { sel.z = clamp(sel.z * 1.2, .4, 2.5); save() };
+      $('flip').onclick = () => { sel.f *= -1; save() };
+      $('next').onclick = () => { sel = cs[(cs.indexOf(sel) + 1) % cs.length]; sel.pk = 0; routing = null; sync() };
+      const wake = () => { if (paused) { paused = false; sync() } };
+      $('speed').onclick = () => { sel.v = sel.v === 1 ? 2 : sel.v === 2 ? .5 : 1; sync(); save() };
+      $('talk').onclick = () => { $('sayrow').hidden = !$('sayrow').hidden; if (!$('sayrow').hidden) $('say').focus() };
+      $('say').oninput = () => { if (sel) { sel.say = $('say').value; save() } }; $('say').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { $('sayrow').hidden = true; $('talk').focus() } };
+      $('route').onclick = () => { if (routing) routing = null; else if (sel.path) { sel.path = null; save() } else { routing = { c: sel, p: [] }; toast('在畫面上拖出一條路線,它會照著走') } sync() };
+      $('dup').onclick = () => { if (crowded()) return toast(limitMsg()); const c = { ...sel, id: nid(), raw: null, path: null, p: 1, pk: 0, ph: Math.random() * 9, dir: -sel.dir, x: clamp(sel.x + (sel.x > .5 ? -.14 : .14), .07, .93) }; cs.push(c); sel = c; sPop(); sync(); save() };
+      $('feed').onclick = () => { wake(); if (foods.length > 7) return toast('點心夠多了,等它們吃完吧'); foods.push({ x: .12 + Math.random() * .76, y: -.05, g: .8 + Math.random() * .14, k: Math.floor(Math.random() * 3), t: 0 }); beep(700, .3, 'sine', .14, 0, 260) };
+      $('party').onclick = () => { wake(); if (party > 0) return; party = 6.4; tune() };
+      $('snd').onclick = () => { snd = !snd; if (!snd && ac) { ac.close(); ac = null } sync(); save(); sPop() };
+      $('wx').onchange = () => { wx = $('wx').value; back = null; sync(); save() };
+      /* 拍照與錄影 */
+      let saver = null, rec = null;
+      if (location.protocol === 'file:') saver = async (filename, data) => { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9e3) };
+      const canRec = !!(W$.captureStream && window.MediaRecorder), offer = () => { $('shot').hidden = false; $('rec').hidden = !canRec };
+      if (saver) offer(); else window.claude?.use?.('downloads').then(d => { if (d) { saver = (filename, data) => d.save({ filename, data }); offer() } }).catch(() => { });
+      const stamp = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds()) };
+      const keep = (n, b) => saver(n, b).catch(() => toast('沒有存檔'));
+      $('shot').onclick = () => { clean = true; requestAnimationFrame(() => requestAnimationFrame(() => { W$.toBlob(b => { if (b) keep('doodle-' + stamp() + '.png', b) }, 'image/png'); clean = !!rec; beep(1400, .05, 'square', .06); beep(900, .07, 'square', .06, .08) })) };
+      $('rec').onclick = () => {
+        if (rec) { rec.stop(); return }
+        try {
+          const type = ['video/mp4', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '', st = W$.captureStream(30), parts = [];
+          const R = rec = new MediaRecorder(st, { ...(type && { mimeType: type }), videoBitsPerSecond: 6e6 }); wake(); clean = true; let n = 10; $('rec').textContent = '停止 ' + n;
+          const iv = setInterval(() => { n--; $('rec').textContent = '停止 ' + n; if (n <= 0 && R.state !== 'inactive') R.stop() }, 1000);
+          R.ondataavailable = e => { if (e.data.size) parts.push(e.data) };
+          R.onstop = () => {
+            clearInterval(iv); st.getTracks().forEach(t => t.stop()); rec = null; clean = false; $('rec').textContent = '錄影'; const mt = (R.mimeType || type || 'video/webm').split(';')[0], b = new Blob(parts, { type: mt });
+            toast('錄好了', '存檔', () => keep('doodle-' + stamp() + (mt.includes('mp4') ? '.mp4' : '.webm'), b)); clearTimeout(tt)
+          };
+          R.start();
+        } catch { rec = null; clean = false; $('rec').textContent = '錄影'; toast('這個瀏覽器不能錄影') }
+      };
+      $('edit').onclick = () => { stash = ops; editing = sel; ops = sel.ops; psel = -1; past = []; future = []; redraw(); setMode('draw') };
+      $('del').onclick = () => { routing = null; const c = sel, i = cs.indexOf(c); cs.splice(i, 1); sel = null; sync(); save(); toast('已刪除', '復原', () => { cs.splice(i, 0, c); sel = c; sync(); save() }) };
+      $('pause').onclick = () => { paused = !paused; sync() };
+      $('scene').onchange = () => { const v = $('scene').value; if (v === 'mine' && !bgOps.length) { sync(); return editBg() } scene = v; back = null; sync(); save() };
+
+      /* ---------- 剪紙場景 ---------- */
+      const wg = W$.getContext('2d'); let W = 0, H = 0, D = 1, back = null, ph = 0;
+      function resize() { D = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; W$.width = W * D; W$.height = H * D; back = null }
+      addEventListener('resize', resize); resize();
+      function scenery() {
+        const c = cv(W * D, H * D), g = c.getContext('2d'); g.scale(D, D); const U = Math.max(Math.min(W, H * 1.3), 380);
+        const cut = (col, fn, sh = 16) => { g.save(); g.shadowColor = '#0a123055'; g.shadowBlur = sh * D; g.shadowOffsetY = -3 * D; g.fillStyle = col; g.beginPath(); fn(); g.fill(); g.restore() };
+        const sky = (a, b) => { const q = g.createLinearGradient(0, 0, 0, H * .75); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fillRect(0, 0, W, H) };
+        const hill = (col, y, a, k, p) => cut(col, () => { g.moveTo(0, H); for (let x = 0; x <= W + 8; x += 8)g.lineTo(x, H * y + a * U * Math.sin(x / U * k + p) + a * .4 * U * Math.sin(x / U * k * 2.3 + p * 2)); g.lineTo(W + 8, H) });
+        const disc = (col, x, y, r) => cut(col, () => g.arc(x, y, r, 0, TAU));
+        const day = wx !== 'night';
+        if (scene === 'mine') { g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); const q = Math.max(W / 1000, H / 900); g.imageSmoothingQuality = 'high'; g.drawImage(renderAll(bgOps, 0, false), (W - 1000 * q) / 2, (H - 900 * q) / 2, 1000 * q, 900 * q) }
+        else if (scene === 'meadow') {
+          sky('#45b2ec', '#c8eefb');
+          const sx = W * .8, sy = H * .24; if (day) { disc('#ffe58a', sx, sy, U * .16); disc('#ffd23e', sx, sy, U * .12); disc('#fff3b8', sx, sy, U * .08) }
+          for (const [x, y, s] of [[.13, .27, .7], [.46, .15, .5], [.95, .42, .55]]) cut('#fff', () => { for (const [a, b, r] of [[-.11, .02, .045], [-.05, -.015, .065], [.03, -.03, .08], [.1, .012, .055]]) { g.moveTo(W * x + a * U * s + r * U * s, H * y + b * U * s); g.arc(W * x + a * U * s, H * y + b * U * s, r * U * s, 0, TAU) } });
+          hill('#8fd08a', .5, .04, 3, 1);
+          for (let i = 0; i < 9; i++) { const x = W * (i + .5) / 9 + Math.sin(i * 7) * W * .03, h = U * (.1 + .05 * Math.abs(Math.sin(i * 3))), y = H * .55; g.fillStyle = '#7a4a2c'; g.fillRect(x - U * .006, y - h * .4, U * .012, h * .7); cut(i % 2 ? '#2f9a5a' : '#3fae66', () => g.ellipse(x, y - h * .75, h * .33, h * .55, 0, 0, TAU), 8) }
+          hill('#55b75f', .58, .03, 2.4, 3); hill('#36a052', .7, .025, 2, 5.2); hill('#25853f', .87, .02, 3, 2);
+          for (let i = 0; i < 26; i++) { const x = W * ((i * .381) % 1), y = H * (.7 + .28 * ((i * .617) % 1)), r = U * .008; g.fillStyle = ['#fff', '#ffd23e', '#f58bb0'][i % 3]; for (let a = 0; a < 5; a++) { g.beginPath(); g.arc(x + r * Math.cos(a * TAU / 5), y + r * Math.sin(a * TAU / 5), r * .75, 0, TAU); g.fill() } g.fillStyle = '#d2371b'; g.beginPath(); g.arc(x, y, r * .5, 0, TAU); g.fill() }
+        } else if (scene === 'snow') {
+          sky('#7fc0ea', '#eaf6fc'); if (day) disc('#fff6d6', W * .78, H * .2, U * .075);
+          for (const [x, y, z, c] of [[.2, .56, .36, '#7d9fce'], [.62, .58, .42, '#6f92c4'], [.95, .58, .3, '#8badd8']]) {
+            const a = W * x, b = H * y, q = U * z; cut(c, () => { g.moveTo(a - q * .75, b + q * .3); g.lineTo(a, b - q * .72); g.lineTo(a + q * .75, b + q * .3) });
+            g.fillStyle = '#fff'; g.beginPath(); g.moveTo(a, b - q * .72); g.lineTo(a + q * .235, b - q * .4); g.lineTo(a + q * .1, b - q * .45); g.lineTo(a + q * .02, b - q * .33); g.lineTo(a - q * .09, b - q * .45); g.lineTo(a - q * .235, b - q * .4); g.fill()
+          }
+          hill('#cfe3f4', .55, .035, 3, 2);
+          for (let i = 0; i < 10; i++) { const x = W * (i + .4) / 10 + Math.sin(i * 5) * W * .02, h = U * (.12 + .07 * Math.abs(Math.sin(i * 2.7))), y = H * .62; for (let j = 0; j < 3; j++) { const t = y - h * (.12 + j * .27), q = h * (.3 - j * .07); cut(i % 2 ? '#1f7a6a' : '#2a8f78', () => { g.moveTo(x - q, t); g.lineTo(x, t - h * .42); g.lineTo(x + q, t) }, 5); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x, t - h * .42); g.lineTo(x + q * .36, t - h * .27); g.lineTo(x - q * .36, t - h * .27); g.fill() } }
+          hill('#e4f0fa', .62, .025, 2.4, 4); hill('#f4f9fd', .74, .02, 2.1, 1); hill('#ffffff', .88, .015, 3, 3);
+        } else if (scene === 'city') {
+          sky('#ff9478', '#ffe3b3'); if (day) disc('#fff0c4', W * .7, H * .36, U * .12);
+          const row = (col, win, base, lo, hi, n, sd) => {
+            for (let i = 0; i < n; i++) {
+              const bw = W / n, x = i * bw, h = U * (lo + (hi - lo) * Math.abs(Math.sin(i * 2.9 + sd))), y = H * base - h; cut(col[i % col.length], () => g.rect(x - 1, y, bw * .94, h + H * .2), 8);
+              const q = Math.max(bw * .11, 4), cn = Math.max(2, Math.floor(bw * .8 / (q * 2.1))); for (let a = 0; a < cn; a++)for (let b = y + q * 1.4, k = 0; b < H * base - q * 1.5; b += q * 2.3, k++) { g.fillStyle = (a * 7 + i * 3 + k * 4) % 5 < 3 ? win : '#1d234030'; g.fillRect(x + bw * .47 + (a - (cn - 1) / 2) * q * 2 - q / 2, b, q, q * 1.25) }
+            }
+          };
+          row(['#e8785f', '#d9654f'], '#ffd9a8', .62, .2, .42, Math.ceil(W / U * 9), 1); row(['#2c6f8f', '#38869f', '#23587a'], '#ffe38a', .68, .12, .34, Math.ceil(W / U * 7), 2.2);
+          cut('#e8dfd2', () => g.rect(0, H * .66, W, H)); cut('#c9bfb2', () => g.rect(0, H * .735, W, H), 4); cut('#4b5070', () => g.rect(0, H * .75, W, H * .3), 4);
+          g.fillStyle = '#ffe38a'; for (let x = 0; x < W; x += U * .16)g.fillRect(x, H * .87, U * .085, U * .012);
+        } else if (scene === 'sea') {
+          sky('#5fd6d8', '#0f6f9c');
+          g.fillStyle = '#ffffff1f'; for (let i = 0; i < 5; i++) { const x = W * (.05 + i * .24); g.beginPath(); g.moveTo(x, 0); g.lineTo(x + U * .1, 0); g.lineTo(x - U * .12, H); g.lineTo(x - U * .38, H); g.fill() }
+          hill('#1a83a8', .5, .05, 3.4, 2); hill('#12688f', .62, .04, 2.6, 4);
+          for (let i = 0; i < 8; i++) { const x = W * (i + .4) / 8, h = U * (.2 + .14 * Math.abs(Math.sin(i * 2.3))); cut(i % 2 ? '#17936f' : '#0f7a63', () => { g.moveTo(x, H * .8); for (let j = 0; j <= 12; j++)g.lineTo(x + Math.sin(j * .9 + i) * U * .018 - U * .016 * (1 - j / 12), H * .8 - h * j / 12); for (let j = 12; j >= 0; j--)g.lineTo(x + Math.sin(j * .9 + i) * U * .018 + U * .016 * (1 - j / 12), H * .8 - h * j / 12) }, 8) }
+          hill('#f0cf8e', .75, .018, 3, 1);
+          for (const [x, y, s, q] of [[.08, .8, 1, '#ff6f59'], [.93, .79, 1.2, '#f58bb0']]) { g.save(); g.strokeStyle = q; g.lineCap = 'round'; g.shadowColor = '#0a123055'; g.shadowBlur = 8 * D; g.beginPath(); const br = (x, y, a, l) => { if (l < U * .02) return; const X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l; g.moveTo(x, y); g.lineTo(X, Y); br(X, Y, a - .5, l * .72); br(X, Y, a + .45, l * .7) }; br(W * x, H * y, -1.57, U * .07 * s); g.lineWidth = U * .014; g.stroke(); g.restore() }
+          hill('#e3b868', .88, .015, 4, 3);
+        } else {
+          sky('#0b1440', '#24408c');
+          for (let i = 0; i < 130; i++) { g.fillStyle = i % 9 ? '#ffffffcc' : '#ffd23e'; g.beginPath(); g.arc(W * ((i * .6180339) % 1), H * .8 * ((i * .7548777) % 1), .8 + (i % 4) * .5, 0, TAU); g.fill() }
+          const x = W * .8, y = H * .27, r = U * .19; disc('#ff6f59', x, y, r); g.save(); g.beginPath(); g.arc(x, y, r, 0, TAU); g.clip(); g.fillStyle = '#ff9a7a'; g.fillRect(x - r, y - r * .45, r * 2, r * .22); g.fillRect(x - r, y + r * .3, r * 2, r * .14); g.fillStyle = '#8a1f3a55'; g.beginPath(); g.arc(x + r * .0, y, r, 0, TAU); g.arc(x - r * .35, y - r * .2, r * 1.05, 0, TAU); g.fill('evenodd'); g.restore();
+          g.save(); g.translate(x, y); g.rotate(-.3); g.strokeStyle = '#ffd9a0'; g.lineWidth = U * .018; g.beginPath(); g.ellipse(0, 0, r * 1.6, r * .38, 0, -.25, Math.PI + .25); g.stroke(); g.restore();
+          disc('#8fd0f5', W * .14, H * .3, U * .06);
+          hill('#7f8bb8', .55, .035, 3, 1); hill('#a9b3d4', .64, .025, 2.5, 4); hill('#cdd4ea', .76, .02, 2.2, 2);
+          for (let i = 0; i < 10; i++) { const a = W * ((i * .381 + .1) % 1), b = H * (.72 + .26 * ((i * .55) % 1)), q = U * (.02 + .02 * (i % 3)); g.fillStyle = '#8c97bf'; g.beginPath(); g.ellipse(a, b, q, q * .36, 0, 0, TAU); g.fill(); g.fillStyle = '#b4bddb'; g.beginPath(); g.ellipse(a, b + q * .08, q * .88, q * .27, 0, 0, TAU); g.fill() }
+        }
+        if (scene !== 'sea' && scene !== 'space' && wx !== 'sun') {
+          g.globalCompositeOperation = 'multiply'; g.fillStyle = { night: '#33428f', rain: '#a9b8cf', snow: '#dbe4f1' }[wx]; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
+          if (wx === 'night') {
+            for (let i = 0; i < 70; i++) { g.fillStyle = '#ffffffcc'; g.beginPath(); g.arc(W * ((i * .618) % 1), H * .42 * ((i * .7549) % 1), .8 + (i % 3) * .5, 0, TAU); g.fill() }
+            g.save(); g.shadowColor = '#fff3b8'; g.shadowBlur = 30 * D; g.fillStyle = '#fff3c9'; g.beginPath(); g.arc(W * .28, H * .2, U * .06, 0, TAU); g.fill(); g.restore()
+          }
+        }
+        return c;
+      }
+
+      /* ---------- 動作:整張圖貼在連續的網格上變形,不會有接縫 ---------- */
+      const GS = 1536, glc = cv(GS, GS), pts = new Float32Array((N + 1) * (N + 1) * 4); let gl = null, tex, uni;
+      function initGL() {
+        gl = glc.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false }); if (!gl) return;
+        const pr = gl.createProgram(), sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); gl.attachShader(pr, o) };
+        sh(gl.VERTEX_SHADER, 'attribute vec4 a;uniform vec2 r;varying vec2 v;void main(){v=a.zw;gl_Position=vec4(a.x/r.x*2.-1.,1.-a.y/r.y*2.,0.,1.);}');
+        sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec2 v;uniform sampler2D t;void main(){gl_FragColor=texture2D(t,v);}');
+        gl.bindAttribLocation(pr, 0, 'a'); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { gl = null; return }
+        gl.useProgram(pr); uni = gl.getUniformLocation(pr, 'r'); tex = new WeakMap();
+        const ix = []; for (let y = 0; y < N; y++)for (let x = 0; x < N; x++) { const a = y * (N + 1) + x, b = a + N + 1; ix.push(a, a + 1, b, b, a + 1, b + 1) }
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.SCISSOR_TEST); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      }
+      glc.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null }); glc.addEventListener('webglcontextrestored', initGL); initGL();
+      // fn(u,v) 回傳位移 [dx,dy];u 由左到右,v 由腳底 0 到頭頂 1
+      function warp(im, w, h, fn) {
+        if (!gl || gl.isContextLost()) { wg.drawImage(im, -w / 2, -h, w, h); return }
+        const pad = Math.max(w, h) * (RIG ? .55 : .3) + 2, bw = w + pad * 2, bh = h + pad * 2, q = Math.min(D, (GS - 4) / bw, (GS - 4) / bh), vw = Math.ceil(bw * q), vh = Math.ceil(bh * q);
+        let t = tex.get(im);
+        if (t) gl.bindTexture(gl.TEXTURE_2D, t);
+        else {
+          t = gl.createTexture(); tex.set(im, t); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+        }
+        let i = 0; for (let y = 0; y <= N; y++)for (let x = 0; x <= N; x++) { const u = x / N, b = y / N, d = fn(u, 1 - b); if (RIG) { const e = rigMove(y * (N + 1) + x, u * w / RIG.k, b * h / RIG.k); d[0] += e[0] * RIG.k; d[1] += e[1] * RIG.k } pts[i++] = (pad + u * w + d[0]) * q; pts[i++] = (pad + b * h + d[1]) * q; pts[i++] = u; pts[i++] = b }
+        gl.viewport(0, GS - vh, vw, vh); gl.scissor(0, GS - vh - 3, vw + 3, vh + 3); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.uniform2f(uni, vw, vh); gl.bufferData(gl.ARRAY_BUFFER, pts, gl.DYNAMIC_DRAW); gl.drawElements(gl.TRIANGLES, N * N * 6, gl.UNSIGNED_SHORT, 0);
+        wg.drawImage(glc, 0, 0, vw, vh, -w / 2 - pad, -h - pad, vw / q, vh / q);
+      }
+      const cols = (im, w, h, f) => warp(im, w, h, u => [0, f(u)]), rows = (im, w, h, f) => warp(im, w, h, (u, v) => [f(v), 0]);
+      function legs(im, w, h, s) {
+        if (RIG?.legs) return warp(im, w, h, () => [0, 0]);
+        const A = Math.min(h * .14, w * .2);
+        warp(im, w, h, (u, v) => { const d = Math.pow(Math.max(0, 1 - v / .42), 1.25), k = s * Math.cos(u * Math.PI); return [A * k * d, -h * .05 * Math.max(0, k) * d] });
+      }
+      const ease = p => 1 - Math.pow(1 - p, 3);
+      let mouse = null; for (const t of ['pointermove', 'pointerdown']) addEventListener(t, e => mouse = [e.clientX, e.clientY]);
+      // 目前實際的動作:派對時全部跳舞,「隨興」每 4.5 秒換一種
+      const mo = c => party > 0 ? 'dance' : c.m === 'auto' ? AUTO[(Math.floor(c.ph / 4.5) * 7 + (c.seed ??= Math.floor(Math.random() * 11))) % 11] : c.m;
+      function burst(k, x, y, n) { for (let i = 0; i < n && bits.length < 220; i++)bits.push({ k, x, y, vx: (Math.random() - .5) * 150, vy: -60 - Math.random() * 130, t: 0, a: Math.random() * 6 }) }
+      const top = c => [c.box ? c.box[0] + c.box[2] / 2 : c.x * W, c.box ? c.box[1] : c.y * (H - ph)];
+      // 往目標前進,到達時回傳 true
+      function toward(c, tx, ty, sp, dt) { const hh = H - ph, dx = (tx - c.x) * W, dy = (ty - c.y) * hh, d = Math.hypot(dx, dy), n = sp * Math.min(W, 900) * dt; if (Math.abs(dx) > 3) c.dir = dx > 0 ? 1 : -1; if (d <= n) { c.x = tx; c.y = ty; return true } c.x += dx / d * n / W; c.y += dy / d * n / hh; return false }
+      function step(c, dt) {
+        dt *= c.v; c.ph += dt; c.ro = (c.ro || 0) + dt * 3.2 * c.dir; if (c === drag?.c || c.p < 1) return; const m = mo(c);
+        const fd = foods.find(f => f.c === c);
+        if (fd) { if (toward(c, fd.x, fd.g, .34, dt / c.v) && fd.y >= fd.g) { foods.splice(foods.indexOf(fd), 1); c.z = Math.min(2.5, c.z * 1.06); c.pk = 0; sEat(); burst('heart', ...top(c), 6); save() } return }
+        if (party > 0) return;
+        if (c.path) {
+          const P = c.path, n = P.length / 2; c.pi = clamp(c.pi ?? 0, 0, n - 1); c.pd ??= 1;
+          if (toward(c, P[2 * c.pi], P[2 * c.pi + 1], .13, dt)) { const loop = Math.hypot((P[0] - P[2 * n - 2]) * W, (P[1] - P[2 * n - 1]) * H) < 70; c.pi += c.pd; if (c.pi >= n) { if (loop) c.pi = 0; else { c.pi = n - 1; c.pd = -1 } } if (c.pi < 0) { c.pi = 0; c.pd = 1 } } return
+        }
+        if (m === 'follow') {
+          c.go = false; if (!mouse || mode !== 'play') return; const hh = H - ph, tall = c.box ? c.box[3] : 0, tx = clamp(mouse[0] / W, .05, .95), ty = clamp((mouse[1] + tall / 2) / hh, .25, 1);
+          if (Math.hypot((tx - c.x) * W, (ty - c.y) * hh) > 34) { c.go = true; toward(c, tx, ty, .3, dt) } return
+        }
+        if (m === 'bounce') {
+          c.by ||= 1; c.x += c.dir * .17 * dt * clamp(900 / W, .7, 1.6); c.y += c.by * .34 * dt; let hit = false;
+          if (c.x > .93 && c.dir > 0 || c.x < .07 && c.dir < 0) { c.dir *= -1; hit = true } if (c.y > .98 && c.by > 0 || c.y < .34 && c.by < 0) { c.by *= -1; hit = true } if (hit) c.bt = c.ph; return
+        }
+        if (m === 'leaf') {
+          if (c.y < .95) { c.y += .13 * dt; c.x = clamp(c.x + Math.sin(c.ph * 2) * .13 * dt, .06, .94); c.rest = 0 }
+          else if ((c.rest = (c.rest || 0) + dt) > 1.4) { c.rest = 0; c.y = -.05; c.x = .1 + Math.random() * .8 } return
+        }
+        const v = { run: .15, crawl: .06 * Math.max(0, Math.cos(c.ph * 3.5)), moon: .035, flip: (c.ph * .7 % 1) > .35 ? .05 : 0, walk: .045, hop: (c.ph * 1.3 % 1) > .3 ? .07 : 0, swim: .06, fly: .07, roll: .08, float: .025 }[m] || 0;
+        c.x += c.dir * v * dt * clamp(900 / W, .7, 1.6); if (c.x > .93) c.dir = -1; if (c.x < .07) c.dir = 1;
+        const [a, b] = AIR[m] ? [.3, .8] : [.76, .97]; if (c.y < a) c.y += (a - c.y) * Math.min(1, dt * 4); if (c.y > b) c.y += (b - c.y) * Math.min(1, dt * 4);
+      }
+      function life(dt) {
+        for (const c of cs) if (mo(c) === 'sleep' && c.box && Math.random() < dt * .9) bits.push({ k: 'z', x: c.box[0] + c.box[2] * .3, y: c.box[1] + c.box[3] * .4, vx: 14, vy: -38, t: -.8, a: 0 });
+        if (party > 0) { party -= dt; if (Math.random() < dt * 26) bits.push({ k: 'conf', x: Math.random() * W, y: -10, vx: (Math.random() - .5) * 60, vy: 100 + Math.random() * 120, t: -3, c: ['#d2371b', '#ffd23e', '#2f6fe0', '#38c0b4', '#f58bb0'][Math.floor(Math.random() * 5)], a: Math.random() * 6 }) }
+        for (const f of [...foods]) {
+          f.t += dt; f.y = Math.min(f.g, f.y + dt * (.25 + f.t * .9));
+          if (!cs.includes(f.c) || f.c.m === 'sway') { f.c = null; let best = 1e9; for (const c of cs) { if (c.m === 'sway' || c === editing || foods.some(o => o.c === c)) continue; const d = Math.abs(c.x - f.x); if (d < best) { best = d; f.c = c } } }
+          if (!f.c && f.t > 10) foods.splice(foods.indexOf(f), 1)
+        }
+        // 相遇時打招呼
+        for (let i = 0; i < cs.length; i++)for (let j = i + 1; j < cs.length; j++) {
+          const a = cs[i], b = cs[j]; if (T < (a.hi || 4) || T < (b.hi || 4) || !a.box || !b.box || a.p < 1 || b.p < 1) continue;
+          if (Math.abs(a.x - b.x) * W < (a.box[2] + b.box[2]) * .4 && Math.abs(a.y - b.y) < .12) { a.hi = b.hi = T + 14; a.hop = b.hop = T; burst('heart', (a.x + b.x) / 2 * W, Math.min(top(a)[1], top(b)[1]) + 20, 4) }
+        }
+        flyBits(dt);
+      }
+      function flyBits(dt) {
+        for (const b of bits) { b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += dt * 4; if (b.k === 'heart') b.vy += 60 * dt }
+        bits = bits.filter(b => b.t < 1.5 && b.y < H + 20);
+      }
+      function heart(x, y, r, col) { wg.fillStyle = col; wg.beginPath(); wg.moveTo(x, y + r); wg.bezierCurveTo(x - r * 1.7, y - r * .2, x - r * .8, y - r * 1.3, x, y - r * .35); wg.bezierCurveTo(x + r * .8, y - r * 1.3, x + r * 1.7, y - r * .2, x, y + r); wg.fill() }
+      function drawFood(f) {
+        const r = clamp(Math.min(W, H) * .026, 13, 24), x = f.x * W, y = f.y * (H - ph) - r; wg.save(); wg.translate(x, y); wg.lineWidth = 5; wg.strokeStyle = '#fff'; wg.lineJoin = 'round'; const dot = (c, a, b, q) => { wg.fillStyle = c; wg.beginPath(); wg.arc(a, b, q, 0, TAU); wg.fill() };
+        if (f.k === 0) { for (const a of [-.35, .35]) { wg.beginPath(); wg.arc(a * r, 0, r * .75, 0, TAU); wg.stroke() } dot('#d2371b', -r * .35, 0, r * .75); dot('#d2371b', r * .35, 0, r * .75); dot('#ff9a86', -r * .55, -r * .3, r * .18); wg.strokeStyle = '#7a4a2c'; wg.lineWidth = 3; wg.beginPath(); wg.moveTo(0, -r * .5); wg.lineTo(r * .15, -r * 1.15); wg.stroke(); wg.fillStyle = '#2c9a52'; wg.beginPath(); wg.ellipse(r * .5, -r * 1, r * .38, r * .17, -.4, 0, TAU); wg.fill() }
+        else if (f.k === 1) { wg.beginPath(); wg.arc(0, 0, r, 0, TAU); wg.stroke(); dot('#d99a4e', 0, 0, r); for (const [a, b] of [[-.4, -.3], [.3, -.45], [.45, .25], [-.2, .4], [0, 0]]) dot('#5a3118', a * r, b * r, r * .15) }
+        else { wg.fillStyle = '#38c0b4'; wg.beginPath(); wg.moveTo(-r * 1.5, -r * .6); wg.lineTo(-r * .4, 0); wg.lineTo(-r * 1.5, r * .6); wg.closePath(); wg.moveTo(r * 1.5, -r * .6); wg.lineTo(r * .4, 0); wg.lineTo(r * 1.5, r * .6); wg.closePath(); wg.stroke(); wg.fill(); dot('#f58bb0', 0, 0, r * .75); dot('#fff', -r * .2, -r * .2, r * .16) }
+        wg.restore();
+      }
+      function bubble(c) {
+        if (!c.say || !c.box || c.p < 1) return; wg.font = '18px Huninn,"Microsoft JhengHei",sans-serif'; const w = wg.measureText(c.say).width + 26, x = c.box[0] + c.box[2] / 2, bx = clamp(x - w / 2, 8, Math.max(8, W - w - 8)), by = Math.max(72, c.box[1] - (c === sel ? 74 : 52)), tx = clamp(x, bx + 22, bx + w - 22);
+        wg.fillStyle = '#fff'; wg.strokeStyle = INK; wg.lineWidth = 2.5; wg.lineJoin = 'round'; wg.beginPath(); const r = 13, h = 36; wg.moveTo(bx + r, by); wg.arcTo(bx + w, by, bx + w, by + h, r); wg.arcTo(bx + w, by + h, bx, by + h, r); wg.lineTo(tx + 7, by + h); wg.lineTo(tx, by + h + 10); wg.lineTo(tx - 7, by + h); wg.arcTo(bx, by + h, bx, by, r); wg.arcTo(bx, by, bx + w, by, r); wg.closePath(); wg.fill(); wg.stroke();
+        wg.fillStyle = INK; wg.textBaseline = 'middle'; wg.textAlign = 'left'; wg.fillText(c.say, bx + 13, by + h / 2 + 1);
+      }
+      function drawC(c, now) {
+        const m = mo(c), s = c.s, L = Math.max(s.w, s.h), M = Math.min(W * 1.15, H), air = AIR[m], hh = H - ph;
+        let k = M * .33 * (.55 + .45 * L / 1000) / L * c.z * (air ? .9 : .55 + .5 * c.y), x = c.x * W, y = c.y * hh;
+        if (c.p < 1) { const e = ease(c.p), f = c.from; x = f.x + (x - f.x) * e; y = f.y + (y - f.y) * e - Math.sin(e * Math.PI) * H * .12; k = f.k + (k - f.k) * e }
+        const w = s.w * k, h = s.h * k, t = c.ph, moving = !STILL[m];
+        const tx = (moving ? c.dir : 1) * (m === 'moon' ? -1 : 1) * c.f; c.sx += (tx - c.sx) * .14; if (m === 'spin') c.sx = Math.cos(t * 4.5) * c.f;
+        let lift = c.up || 0, rot = 0, qx = 1, qy = 1;
+        if (c.pk < .7) { const p = c.pk / .7; lift += 4 * p * (1 - p) * h * .45; rot += ease(p) * TAU * (c.sx < 0 ? -1 : 1) }
+        if (T - (c.hop ?? -9) < .8) { const p = (T - c.hop) / .4 % 1; lift += 4 * p * (1 - p) * h * .16 }
+        if (m === 'roll') rot += c.ro || 0; if (m === 'float') { y += Math.sin(t * 1.4) * hh * .035; rot += Math.sin(t * .9) * .08 }
+        let hop = 0, mid = c.pk < .7 || air || m === 'roll', flame = 0;
+        if (m === 'run') { lift += Math.abs(Math.sin(t * 13)) * h * .07; rot += .13 * c.dir }
+        else if (m === 'crawl') { qx = 1 + .15 * Math.sin(t * 3.5); qy = 2 - qx }
+        else if (m === 'flip') { const p = t * .7 % 1; mid = true; if (p < .35) { const q = Math.sin(p / .35 * Math.PI); qy = 1 - .2 * q; qx = 1 + .15 * q; lift -= h * .1 * q } else { const q = (p - .35) / .65; hop = 4 * q * (1 - q); lift += hop * h * .85; rot -= q * TAU * c.dir } }
+        else if (m === 'bounce') { const q = t - (c.bt ?? -9); if (q < .25) { const e = Math.sin(q / .25 * Math.PI); qy = 1 - .26 * e; qx = 1 + .2 * e } rot += Math.sin(t * 2) * .12 }
+        else if (m === 'leaf') { rot += c.y < .95 ? Math.cos(t * 2) * .5 : 0 }
+        else if (m === 'jelly') { qy = 1 + .09 * Math.sin(t * 8); qx = 2 - qy }
+        else if (m === 'spin') { lift += h * .05 * (1 + Math.sin(t * 4.5)) }
+        else if (m === 'shiver') { x += Math.sin(t * 47) * w * .018; qy = .97 }
+        else if (m === 'sleep') { mid = true; rot -= Math.PI / 2; lift += (w - h) / 2; qx = 1 + .05 * Math.sin(t * 1.7) } // 躺下,高度以寬度的一半計
+        else if (m === 'follow' && c.go) { lift += Math.abs(Math.sin(t * 10)) * h * .05 }
+        else if (m === 'rocket') { const p = t * .26 % 1; if (p < .3) { x += Math.sin(t * 50) * w * .02 * p / .3; qy = 1 - .16 * p / .3; qx = 2 - qy; flame = p > .18 ? .4 : 0 } else if (p < .6) { const q = (p - .3) / .3; lift += q * q * H * 1.35; flame = 1 } else { const q = 1 - (p - .6) / .4; lift += q * q * H * 1.35; flame = .55 } hop = clamp(lift / h, 0, 2.6) }
+        else if (m === 'swing') rot = .36 * Math.sin(t * 1.6);
+        if (m === 'hop') { const p = t * 1.3 % 1; if (p < .3) { const q = Math.sin(p / .3 * Math.PI); qy = 1 - .24 * q; qx = 1 + .18 * q } else { const q = (p - .3) / .7; hop = 4 * q * (1 - q); lift += hop * h * .5; qy = 1 + .1 * Math.abs(1 - 2 * q); qx = 2 - qy } }
+        if (m === 'walk') { lift += Math.abs(Math.sin(t * 6.5)) * h * .03; rot += Math.sin(t * 6.5) * .03 }
+        if (m === 'dance') { rot += Math.sin(t * 5) * .13; qy = 1 + .07 * Math.sin(t * 10); qx = 2 - qy; lift += Math.max(0, Math.sin(t * 10)) * h * .05 }
+        if (m === 'fly') y += Math.sin(t * 1.7) * hh * .035 + Math.sin(t * 9) * h * .04;
+        if (m === 'swim') { y += Math.sin(t * 1.2) * hh * .03; rot += Math.cos(t * 1.2) * .07 * (c.sx < 0 ? -1 : 1) }
+        if (!air && c.p >= 1) { wg.fillStyle = '#0a123038'; wg.beginPath(); wg.ellipse(x, y, Math.max(1, w * .4 * (1 - .3 * hop)), Math.max(1, w * .06), 0, 0, TAU); wg.fill() }
+        const blink = m === 'sleep' || c.ph % 3.4 < .14 || c.pk < .35, im = (blink ? s.shut : s.open)[Math.floor(c.ph * 6) % 3];
+        wg.save(); wg.translate(x, y - lift);
+        if (rot) { const o = m === 'swing' ? lift - y - 10 : mid ? -h / 2 : 0; wg.translate(0, o); wg.rotate(rot); wg.translate(0, -o) }
+        if (m === 'swing') { wg.strokeStyle = '#fff'; wg.lineWidth = 5; wg.beginPath(); wg.moveTo(0, lift - y - 10); wg.lineTo(0, -h * .9); wg.stroke(); wg.strokeStyle = '#8b5a35'; wg.lineWidth = 2.5; wg.stroke() }
+        if (flame) for (const [q, l, a] of [['#f5822a', .42, .2], ['#ffd23e', .26, .11]]) { const n = h * l * flame * (1 + .25 * Math.sin(t * 60)), b = w * a; wg.fillStyle = q; wg.beginPath(); wg.moveTo(-b, -h * .06); wg.quadraticCurveTo(-b * 1.1, n * .5, 0, n); wg.quadraticCurveTo(b * 1.1, n * .5, b, -h * .06); wg.fill() }
+        wg.scale((Math.abs(c.sx) < .04 ? .04 : c.sx) * qx, qy);
+        RIG = s.rig && pose(s.rig, m, t, k, c.f);
+        if (m === 'walk') legs(im, w, h, Math.sin(t * 6.5));
+        else if (m === 'run') legs(im, w, h, 1.4 * Math.sin(t * 13));
+        else if (m === 'moon') legs(im, w, h, Math.sin(t * 4));
+        else if (m === 'follow' && c.go) legs(im, w, h, 1.2 * Math.sin(t * 10));
+        else if (m === 'crawl') cols(im, w, h, u => -h * .11 * Math.sin(u * Math.PI) * Math.max(0, -Math.sin(t * 3.5)));
+        else if (m === 'jelly') rows(im, w, h, v => w * .13 * v * Math.sin(t * 8 - v * 3));
+        else if (m === 'shiver') rows(im, w, h, v => w * .02 * Math.sin(t * 40 + v * 14));
+        else if (m === 'leaf') cols(im, w, h, u => h * .05 * Math.sin(t * 3 + u * 5));
+        else if (m === 'swing') rows(im, w, h, v => -w * .12 * (1 - v) * Math.cos(t * 1.6));
+        else if (m === 'swim') cols(im, w, h, u => { if (c.f < 0) u = 1 - u; return h * .13 * (1.15 - u) * Math.sin(t * 6 + u * 4.5) });
+        else if (m === 'fly') cols(im, w, h, u => -Math.pow(Math.abs(2 * u - 1), 1.4) * Math.min(w, h) * .24 * Math.sin(t * 9));
+        else if (m === 'sway') rows(im, w, h, v => h * .15 * Math.pow(v, 1.5) * Math.sin(t * 1.9 + v * .8));
+        else if (m === 'dance') rows(im, w, h, v => w * .08 * v * Math.sin(t * 5 + v * 5));
+        else if (m === 'float') rows(im, w, h, v => w * .08 * Math.pow(1 - v, 1.4) * Math.sin(t * 3 + v * 6));
+        else if (RIG) warp(im, w, h, () => [0, 0]);
+        else wg.drawImage(im, -w / 2, -h, w, h);
+        RIG = null; wg.restore();
+        c.box = m === 'sleep' ? [x - h / 2, y - w, h, w] : m === 'swing' ? [x - (y - lift - h / 2 + 10) * Math.sin(rot) - w / 2, (y - lift - h / 2 + 10) * Math.cos(rot) - 10 - h / 2, w, h] : [x - w / 2, y - lift - h, w, h];
+        if (c === sel && !clean && mode === 'play' && c.p >= 1) { x = c.box[0] + c.box[2] / 2; const ay = Math.max(84, c.box[1] - 14 + Math.sin(now / 220) * 3); wg.fillStyle = '#d2371b'; wg.strokeStyle = '#fff'; wg.lineWidth = 4; wg.lineJoin = 'round'; wg.beginPath(); wg.moveTo(x - 11, ay - 14); wg.lineTo(x + 11, ay - 14); wg.lineTo(x, ay); wg.closePath(); wg.stroke(); wg.fill() }
+      }
+      /* ---------- 點擊與拖曳角色 ---------- */
+      let drag = null;
+      W$.onpointerdown = e => {
+        if (mode !== 'play' || drag) return; const x = e.clientX, y = e.clientY;
+        if (routing) { routing.id = e.pointerId; routing.p = [x / W, y / (H - ph)]; W$.setPointerCapture(e.pointerId); return }
+        const c = [...cs].filter(c => !together || c.own || owner).sort((a, b) => b.y - a.y).find(c => c.box && x > c.box[0] - 8 && x < c.box[0] + c.box[2] + 8 && y > c.box[1] - 8 && y < c.box[1] + c.box[3] + 8);
+        if (!c) return; sel = c; drag = { c, id: e.pointerId, x, y, cx: c.x, cy: c.y, far: false }; W$.setPointerCapture(e.pointerId); sync();
+      };
+      W$.onpointermove = e => {
+        if (routing && routing.id === e.pointerId) { const p = routing.p, n = p.length, x = clamp(e.clientX / W, .03, .97), y = clamp(e.clientY / (H - ph), .12, 1); if (Math.hypot((x - p[n - 2]) * W, (y - p[n - 1]) * H) > 14) p.push(+x.toFixed(3), +y.toFixed(3)); return }
+        if (e.pointerId !== drag?.id) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 6) drag.far = true; if (drag.far) { drag.c.x = clamp(drag.cx + dx / W, .04, .96); drag.c.y = clamp(drag.cy + dy / (H - ph), .15, 1) }
+      };
+      W$.onpointerup = W$.onpointercancel = e => {
+        if (routing && routing.id === e.pointerId) { const q = routing; routing = null; if (q.p.length > 6) { q.c.path = q.p; q.c.pi = 0; q.c.pd = 1; wake(); save() } else toast('路線太短了,再試一次'); sync(); return }
+        if (e.pointerId !== drag?.id) return; if (!drag.far) { drag.c.pk = 0; sPop() } drag = null; save()
+      };
+
+      /* ---------- 小遊戲 ---------- */
+      const keys = {}, gkey = { ArrowLeft: 'l', a: 'l', A: 'l', ArrowRight: 'r', d: 'r', D: 'r', ' ': 'j', ArrowUp: 'j', w: 'j', W: 'j' };
+      addEventListener('keydown', e => { if (mode !== 'game') return; if (e.key === 'Escape') return endGame(); const k = gkey[e.key]; if (!k || e.target.tagName === 'BUTTON' && e.key === ' ') return; e.preventDefault(); if (k === 'j' && !e.repeat) jump(); keys[k] = true; mouseOn = false });
+      addEventListener('keyup', e => { const k = gkey[e.key]; if (k) keys[k] = false }); addEventListener('blur', () => { keys.l = keys.r = false });
+      let mouseOn = false;
+      W$.addEventListener('pointermove', () => { mouseOn = true }); W$.addEventListener('pointerdown', () => { mouseOn = true; jump() });
+      $('play1').onclick = () => { if (!cs.length) return toast('先畫一個角色,才能帶它去玩'); $('games').hidden = !$('games').hidden };
+      $('games').onclick = e => { const k = e.target.dataset.g; if (k) startGame(k, sel || cs[0]) };
+      $('again').onclick = () => startGame(game.k, game.src); $('home').onclick = $('gx').onclick = () => endGame();
+      const GS_ = () => Math.min(W, H) * .25;
+      function startGame(k, src) {
+        const L = Math.max(src.s.w, src.s.h), z = GS_() / (Math.min(W * 1.15, H) * .33 * (.55 + .45 * L / 1000) * (.55 + .5 * .93));
+        game = { k, src, c: { ...src, path: null, say: '', m: 'run', p: 1, pk: 9, dir: 1, x: k === 'run' ? .2 : .5, y: .93, z, up: 0, v: 1, hop: -9, ph: 0, ro: 0, box: null }, t: 0, score: 0, hp: 3, items: [], next: .7, vy: 0, safe: 0, over: false };
+        party = 0; bits = []; mouseOn = false; wake(); $('games').hidden = $('gend').hidden = true; $('gtip').hidden = false; $('toast').hidden = true; $('gtip').textContent = k === 'run' ? '按空白鍵或點畫面跳躍,閃過石頭,跳起來吃點心' : '用左右鍵或滑鼠移動,接點心,躲開炸彈'; setMode('game'); document.activeElement?.blur()
+      }
+      function endGame() { game = null; sel = null; for (const k in keys) keys[k] = false; setMode('play') }
+      function jump() { if (mode !== 'game' || !game || game.over || game.k !== 'run' || game.c.up > 0) return; game.vy = 6.3 * GS_(); game.c.up = 1; beep(330, .18, 'sine', .2, 0, 700) }
+      function gain(n, x, y) { game.score += n; sEat(); burst('heart', x, y, 3) }
+      function hurt() { if (game.safe > 0) return; game.hp--; game.safe = 1.4; beep(190, .3, 'sawtooth', .12, 0, 60); if (game.hp <= 0) over('被撞倒了') }
+      function over(why) { const g = game; g.over = true; const old = best[g.k] || 0, rec = g.score > old; if (rec) { best[g.k] = g.score; save() } $('gr').textContent = why + ',得到 ' + g.score + ' 分'; $('gb').textContent = rec ? '新紀錄!' : '最高紀錄 ' + old + ' 分'; $('gend').hidden = false; $('gtip').hidden = true; if (g.hp > 0) sBorn(); $('again').focus() }
+      function rock(x, y, S) { wg.fillStyle = '#5b6180'; wg.strokeStyle = '#fff'; wg.lineWidth = 5; wg.lineJoin = 'round'; wg.beginPath(); wg.moveTo(x - S * .2, y); wg.lineTo(x - S * .17, y - S * .22); wg.lineTo(x - S * .03, y - S * .36); wg.lineTo(x + S * .12, y - S * .26); wg.lineTo(x + S * .2, y); wg.closePath(); wg.stroke(); wg.fill(); wg.fillStyle = '#8a90ad'; wg.beginPath(); wg.moveTo(x - S * .17, y - S * .22); wg.lineTo(x - S * .03, y - S * .36); wg.lineTo(x + S * .02, y - S * .2); wg.lineTo(x - S * .08, y - S * .12); wg.fill() }
+      function bomb(x, y, S, t) { const q = S * .14; wg.fillStyle = INK; wg.strokeStyle = '#fff'; wg.lineWidth = 5; wg.beginPath(); wg.arc(x, y - q, q, 0, TAU); wg.stroke(); wg.fill(); wg.strokeStyle = '#8b5a35'; wg.lineWidth = 4; wg.beginPath(); wg.moveTo(x + q * .5, y - q * 1.8); wg.quadraticCurveTo(x + q, y - q * 2.8, x + q * 1.5, y - q * 2.3); wg.stroke(); wg.fillStyle = Math.sin(t * 30) > 0 ? '#ffd23e' : '#f5822a'; wg.beginPath(); wg.arc(x + q * 1.5, y - q * 2.3, q * .36, 0, TAU); wg.fill(); wg.fillStyle = '#ffffff90'; wg.beginPath(); wg.arc(x - q * .35, y - q * 1.35, q * .22, 0, TAU); wg.fill() }
+      function playGame(dt, now) {
+        const g = game; if (!g) return; const c = g.c, hh = H - ph, S = GS_(), gy = c.y * hh;
+        if (!g.over) {
+          g.t += dt; g.safe -= dt; g.next -= dt; c.ph += dt; c.pk += dt; if (g.t > 4) $('gtip').hidden = true;
+          const half = c.box ? c.box[2] * .36 : S * .3;
+          if (g.k === 'catch') {
+            const max = Math.max(420, W * .62) * dt, x = c.x * W; let v = keys.l || keys.r ? ((keys.r ? 1 : 0) - (keys.l ? 1 : 0)) * max : mouseOn && mouse ? clamp(mouse[0] - x, -max, max) : 0; if (Math.abs(v) < 1) v = 0;
+            c.x = clamp((x + v) / W, .05, .95); if (v) c.dir = v > 0 ? 1 : -1; c.m = v ? 'run' : 'dance';
+            if (g.next <= 0) { g.next = Math.max(.36, .95 - g.t * .013); g.items.push({ x: .06 + Math.random() * .88, y: -.05, k: Math.random() < Math.min(.45, .2 + g.t * .006) ? 'bomb' : Math.floor(Math.random() * 3), v: .34 + g.t * .006 + Math.random() * .12 }) }
+            for (const f of [...g.items]) { f.y += f.v * dt; const py = f.y * hh; if (Math.abs(f.x * W - c.x * W) < half + S * .1 && py > gy - S * .8 && py < gy + S * .1) { g.items.splice(g.items.indexOf(f), 1); f.k === 'bomb' ? hurt() : gain(10, f.x * W, py - S * .2) } else if (f.y > 1.12) g.items.splice(g.items.indexOf(f), 1); if (g.over) break }
+            if (!g.over && g.t >= 45) over('時間到');
+          } else {
+            const sp = Math.max(330, Math.min(W, 1000) * .55) * (1 + g.t * .014); c.m = c.up > 0 ? 'hop0' : 'run';
+            if (c.up > 0) { c.up += g.vy * dt; g.vy -= 13 * S * dt; if (c.up <= 0) c.up = 0 }
+            if (g.next <= 0) { g.next = Math.max(1.12, 1.75 - g.t * .012) + Math.random() * .6; if (Math.random() < .72) g.items.push({ x: W + S, k: 'rock' }); if (Math.random() < .6) g.items.push({ x: W + S * (1.9 + Math.random()), k: Math.floor(Math.random() * 3), h: S * (.95 + Math.random() * .5) }) }
+            for (const f of [...g.items]) {
+              f.x -= sp * dt; const dx = Math.abs(f.x - c.x * W);
+              if (f.k === 'rock') { if (dx < half + S * .1 && c.up < S * .26) hurt(); if (!f.ok && f.x < c.x * W - half) { f.ok = true; g.score += 5 } }
+              else if (dx < half + S * .12 && f.h > c.up - S * .05 && f.h < c.up + S) { g.items.splice(g.items.indexOf(f), 1); gain(10, f.x, gy - f.h); continue }
+              if (f.x < -S) g.items.splice(g.items.indexOf(f), 1); if (g.over) break
+            }
+            g.off = ((g.off || 0) + sp * dt) % (S * 1.2);
+          }
+        }
+        if (g.k === 'run') { wg.strokeStyle = '#ffffffb0'; wg.lineWidth = 5; wg.lineCap = 'round'; wg.beginPath(); for (let x = -(g.off || 0); x < W + S; x += S * 1.2) { wg.moveTo(x, gy + S * .1); wg.lineTo(x + S * .35, gy + S * .1) } wg.stroke() }
+        for (const f of g.items) { const x = g.k === 'run' ? f.x / W : f.x; if (f.k === 'rock') rock(f.x, gy, S); else if (f.k === 'bomb') bomb(f.x * W, f.y * hh, S, g.t); else drawFood({ k: f.k, x, y: g.k === 'run' ? (gy - f.h) / hh : f.y }) }
+        wg.globalAlpha = g.safe > 0 && !g.over && Math.sin(g.t * 32) > 0 ? .35 : 1; drawC(c, now); wg.globalAlpha = 1;
+        const set = (i, v) => { if ($(i).textContent !== v) $(i).textContent = v }; set('gs', g.score + ' 分'); set('gh', '♥'.repeat(Math.max(0, g.hp)) + '♡'.repeat(3 - Math.max(0, g.hp))); set('gt', g.k === 'catch' ? Math.max(0, Math.ceil(45 - g.t)) + ' 秒' : '');
+      }
+
+      /* ---------- 同樂世界:每個人一份文件,裡面是自己的角色 ---------- */
+      const nid = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, '0')).join('');
+      const MINE = 5, crowded = () => together ? cs.filter(c => c.own).length >= MINE : cs.length >= MAX, limitMsg = () => together ? '同樂世界裡每人最多 ' + MINE + ' 個角色,先刪掉一個吧' : '世界裡最多 ' + MAX + ' 個角色,先刪掉一個吧';
+      let pending = null, lastQ = null, skipped = false, db = null, uid = null, owner = false, canWrite = true, unsub = null, synced = false, dirty = false, busy = false, pushT = 0, crew = new Map();
+      if (location.protocol !== 'file:' && window.claude?.use) Promise.all([claude.use('db'), claude.use('user')]).then(async ([d, u]) => { if (!d || !u) return; uid = await u.id(); if (!uid) return; owner = !!await u.isOwner(); canWrite = (await u.can('data.write')) !== false; db = d; $('together').hidden = false; sync() }).catch(() => { });
+      const pack = c => ({ id: c.id, ops: JSON.stringify(c.ops), m: c.m, x: +c.x.toFixed(3), y: +c.y.toFixed(3), z: +c.z.toFixed(3), f: c.f, v: c.v, say: c.say || '', path: c.path || null });
+      function pushMine() { if (!together || !synced || !canWrite) return; dirty = true; pending = { nick: nick || '朋友', list: cs.filter(c => c.own).map(pack) }; clearTimeout(pushT); pushT = setTimeout(flush, 700) }
+      async function flush() {
+        if (busy || !dirty || !db) return; busy = true; dirty = false; const body = pending;
+        try { if (JSON.stringify(body).length > 240000) { toast('這些角色的資料太大,同樂世界存不下,請刪掉一個照片角色') } else await db.doc('crew/' + uid).set(body) }
+        catch (e) { if (e?.code === 'invalid_argument') { canWrite = false; toast('你目前只能觀看,請擁有者把你的權限改成可以編輯內容') } else if (e?.code === 'unavailable' || e?.code === 'resource_exhausted') { dirty = true; clearTimeout(pushT); pushT = setTimeout(flush, 2500) } else toast('沒有存到同樂世界,請再試一次') }
+        busy = false; if (dirty) { clearTimeout(pushT); pushT = setTimeout(flush, 900) } else if (skipped && together && lastQ) { skipped = false; gotCrew(lastQ) } sync()
+      }
+      const num = (v, a, b, d) => Number.isFinite(v) ? clamp(v, a, b) : d;
+      // 別人傳來的資料一律檢查過再用
+      async function readOne(o, who, own, nk) {
+        if (!o || typeof o.id !== 'string' || typeof o.ops !== 'string') return null; let list; try { list = JSON.parse(o.ops) } catch { return null }
+        if (!Array.isArray(list) || list.length > 1500) return null; list = list.filter(q => q && typeof q === 'object' && (q.t !== 'm' || Object.hasOwn(FACE, q.k)) && (q.t !== 'j' || Object.hasOwn(JN, q.k) && Array.isArray(q.p) && q.p.length === 4));
+        await loadImgs([list]); let s; try { s = bake(list) } catch { return null } if (!s) return null;
+        const c = { ops: list, s, id: o.id, who, own, raw: o.ops, dir: Math.random() < .5 ? -1 : 1, ph: Math.random() * 9, sx: 1, pk: 9, p: 1 }; attrs(c, o, nk); c.x = num(o.x, .05, .95, .5); c.y = num(o.y, .1, 1, .85); return c
+      }
+      function attrs(c, o, nk) { c.m = Object.hasOwn(MOVES, o.m) ? o.m : 'walk'; c.z = num(o.z, .4, 2.5, 1); c.f = o.f === -1 ? -1 : 1; c.v = [.5, 1, 2].includes(o.v) ? o.v : 1; c.say = String(o.say || '').slice(0, 16); c.path = Array.isArray(o.path) && o.path.length > 6 && o.path.length < 800 && o.path.length % 2 === 0 && o.path.every(Number.isFinite) ? o.path : null; c.nick = String(nk || '朋友').slice(0, 8) }
+      let chain = Promise.resolve();
+      function gotCrew(snap) {
+        lastQ = snap; chain = chain.then(async () => {
+          if (!together) return; const seen = new Set();
+          for (const d of snap.docs) {
+            const own = d.id === uid, b = d.data() || {}; if (own && (dirty || busy)) { skipped = true; for (const c of cs) if (c.own) seen.add(c.id); continue }
+            for (const o of Array.isArray(b.list) ? b.list.slice(0, MINE) : []) {
+              const old = cs.find(c => c.id === o?.id && c.who === d.id);
+              if (old && old.raw === o.ops) { attrs(old, o, b.nick); seen.add(old.id); continue }
+              if (old && own && JSON.stringify(old.ops) === o.ops) { old.raw = o.ops; seen.add(old.id); continue }
+              if (!old && cs.length >= 60) continue; const c = await readOne(o, d.id, own, b.nick); if (!together) return; if (!c) continue; if (old) { c.x = old.x; c.y = old.y; cs[cs.indexOf(old)] = c; if (sel === old) sel = c } else { cs.push(c); if (synced && !own) { c.pk = 0; sBorn() } } seen.add(c.id)
+            }
+          }
+          if (!snap.metadata.fromCache) { cs = cs.filter(c => seen.has(c.id) || c.own && (dirty || busy || !c.raw)); if (!synced) { synced = true; if (cs.some(c => c.own && !c.raw)) pushMine(); const m = snap.docs.find(d => d.id === uid)?.data(); if (m?.nick && !nick) { nick = String(m.nick).slice(0, 8); $('nick').value = nick } } }
+          if (sel && !cs.includes(sel)) sel = null; crewInfo(); sync()
+        }).catch(() => { })
+      }
+      function crewInfo() { const n = new Set(cs.map(c => c.own ? uid : c.who)).size; $('tinfo').textContent = !synced ? '連線中' : cs.length ? n + ' 個人,' + cs.length + ' 個角色' : '還沒有人,畫第一個吧' }
+      $('together').onclick = () => {
+        if (together) { together = false; unsub?.(); unsub = null; lastQ = null; if (dirty) { clearTimeout(pushT); flush() } cs = home; home = null; foods = []; sel = null; routing = null; synced = false; sync(); save(); return }
+        if (rec) return; home = cs; cs = []; foods = []; bits = []; sel = null; routing = null; together = true; synced = false; crewInfo(); sync();
+        const slow = setTimeout(() => { if (together && !synced) $('tinfo').textContent = '連不上,請檢查網路' }, 10000);
+        unsub = db.collection('crew').onSnapshot(q => { if (!q.metadata.fromCache) clearTimeout(slow); gotCrew(q) }, () => { clearTimeout(slow); if (together) { $('tinfo').textContent = '連線中斷,請重新整理' } });
+        if (!canWrite) toast('你目前只能觀看,請擁有者把你的權限改成可以編輯內容'); else if (!nick) $('nick').focus()
+      };
+      $('nick').value = nick; $('nick').oninput = () => { nick = $('nick').value.trim().slice(0, 8); for (const c of cs) if (c.own) c.nick = nick || '朋友'; save() };
+      $('kick').onclick = async () => { const c = sel; if (!c || c.own || !owner) return; try { const ref = db.doc('crew/' + c.who), q = await ref.get(); if (q.exists) { const b = q.data(); await ref.set({ ...b, list: (b.list || []).filter(o => o.id !== c.id) }) } sel = null; sync() } catch { toast('沒有移除成功,請再試一次') } };
+      function tag(c) { if (!c.box || c.p < 1 || !c.nick) return; wg.font = '15px Huninn,"Microsoft JhengHei",sans-serif'; wg.textAlign = 'center'; wg.textBaseline = 'top'; wg.lineWidth = 4; wg.lineJoin = 'round'; wg.strokeStyle = '#fff'; const x = c.box[0] + c.box[2] / 2, y = Math.min(H - ph - 4, c.box[1] + c.box[3] + 7); wg.strokeText(c.nick, x, y); wg.fillStyle = c.own ? '#d2371b' : INK; wg.fillText(c.nick, x, y) }
+
+      /* ---------- 主迴圈 ---------- */
+      let last = performance.now(), T = 0;
+      function loop(now) {
+        const dt = clamp((now - last) / 1000, 0, .05); last = now; if (!paused) T += dt;
+        const goal = mode === 'play' ? $('play').lastElementChild.offsetHeight + ($('dock').hidden ? 0 : $('dock').offsetHeight + 10) + 20 : mode === 'game' ? 24 : 0; ph += (goal - ph) * Math.min(1, dt * 6);
+        back ||= scenery(); wg.setTransform(1, 0, 0, 1, 0, 0); wg.drawImage(back, 0, 0); wg.setTransform(D, 0, 0, D, 0, 0);
+        for (let i = 0; i < 14; i++) {
+          const r = (i * .618) % 1;
+          if (scene === 'sea') { const y = H * (1 - ((T * .06 * (1 + r) + r * 3) % 1)); wg.strokeStyle = '#ffffffa0'; wg.lineWidth = 2; wg.beginPath(); wg.arc(W * ((i * .381) % 1) + Math.sin(T * 2 + i) * 8, y, 4 + r * 9, 0, TAU); wg.stroke() }
+          else if (scene === 'space') { wg.fillStyle = '#fff'; const a = 3 + 2.5 * Math.sin(T * 2 + i * 2), x = W * ((i * .381 + .05) % 1), y = H * .5 * r; wg.beginPath(); wg.moveTo(x, y - a * 2); wg.quadraticCurveTo(x, y, x + a * 2, y); wg.quadraticCurveTo(x, y, x, y + a * 2); wg.quadraticCurveTo(x, y, x - a * 2, y); wg.quadraticCurveTo(x, y, x, y - a * 2); wg.fill() }
+        }
+        if (mode === 'game') { if (!paused) flyBits(dt) } else if (!paused) life(dt);
+        const line = routing?.p.length ? routing.p : mode === 'play' && !clean ? sel?.path : null;
+        if (line) { wg.strokeStyle = '#ffffffd0'; wg.lineWidth = 5; wg.lineCap = 'round'; wg.setLineDash([2, 13]); wg.beginPath(); for (let i = 0; i < line.length; i += 2)wg.lineTo(line[i] * W, line[i + 1] * (H - ph)); wg.stroke(); wg.setLineDash([]) }
+        const order = [...cs].sort((a, b) => (AIR[a.m] || 0) - (AIR[b.m] || 0) || a.y - b.y);
+        if (mode === 'game') playGame(paused ? 0 : dt, now);
+        else for (const c of order) { c.pk += dt; if (c.p < 1) c.p = Math.min(1, c.p + dt / .9); if (!paused) step(c, dt); if (c !== editing) drawC(c, now) }
+        if (mode !== 'game') { foods.forEach(drawFood); for (const c of cs) if (c !== editing) { if (together) tag(c); bubble(c) } }
+        for (const b of bits) { wg.globalAlpha = clamp((1.5 - b.t) * 2, 0, 1); if (b.k === 'heart') heart(b.x, b.y, 9, '#ff5a7a'); else if (b.k === 'z') { const q = 20 + b.t * 7; wg.font = q + 'px Huninn,sans-serif'; wg.textBaseline = 'alphabetic'; wg.lineWidth = 5; wg.lineJoin = 'round'; wg.strokeStyle = '#fff'; wg.strokeText('Z', b.x, b.y); wg.fillStyle = '#2f6fe0'; wg.fillText('Z', b.x, b.y) } else { wg.save(); wg.translate(b.x, b.y); wg.rotate(b.a); wg.fillStyle = b.c; wg.fillRect(-6, -4, 12, 8 * Math.abs(Math.cos(b.a)) + 1); wg.restore() } } wg.globalAlpha = 1;
+        if (scene !== 'sea' && scene !== 'space') {
+          if (wx === 'rain') { wg.strokeStyle = '#e8f3ffb0'; wg.lineWidth = 2; wg.beginPath(); for (let i = 0; i < 90; i++) { const y = ((i * .7549 + T * (1.1 + (i % 5) * .12)) % 1) * (H + 40) - 20, x = ((i * .618) % 1) * (W + 60) - y * .12; wg.moveTo(x, y); wg.lineTo(x - 3, y + 20) } wg.stroke() }
+          else if (wx === 'snow') { wg.fillStyle = '#fff'; for (let i = 0; i < 90; i++) { const y = ((i * .7549 + T * (.07 + (i % 5) * .015)) % 1) * (H + 20) - 10, x = ((i * .618) % 1) * W + Math.sin(T + i) * 18; wg.beginPath(); wg.arc(x, y, 2 + i % 4, 0, TAU); wg.fill() } }
+          else if (wx === 'night') for (let i = 0; i < 16; i++) { const x = W * ((i * .381 + .05 + .03 * Math.sin(T * .4 + i)) % 1), y = H * (.55 + .35 * ((i * .55) % 1)) + Math.sin(T * .7 + i * 2) * 24; wg.globalAlpha = .5 + .5 * Math.sin(T * 2 + i * 1.7); wg.fillStyle = '#fff07a40'; wg.beginPath(); wg.arc(x, y, 9, 0, TAU); wg.fill(); wg.fillStyle = '#fff7b0'; wg.beginPath(); wg.arc(x, y, 3, 0, TAU); wg.fill(); wg.globalAlpha = 1 }
+        }
+        requestAnimationFrame(loop);
+      }
+      redraw(); setMode('draw'); requestAnimationFrame(loop);
+      addEventListener('pagehide', save);
+    }
+  </script>
+</body>
+
+</html>
